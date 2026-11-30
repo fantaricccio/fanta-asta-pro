@@ -10,6 +10,7 @@ import ThemeToggle from "../../components/ThemeToggle";
 import SupportModal from "../../components/SupportModal";
 import ImportLegheFcModal from "../../components/ImportLegheFcModal";
 import { ImportedFantaTeam } from "../../lib/legheFcParser";
+import AnalisiRoseModal from "../../components/AnalisiRoseModal";
 
 const SUPER_ADMIN_EMAIL = "fantaricccio@gmail.com";
 
@@ -88,6 +89,7 @@ export default function DashboardLega() {
 
   // Modal Albo d'Oro Storico
   const [showAlboDoro, setShowAlboDoro] = useState(false);
+  const [showAnalisiRose, setShowAnalisiRose] = useState(false);
   const [alboStagione, setAlboStagione] = useState("2025/2026");
   const [alboPrimo, setAlboPrimo] = useState("");
   const [alboSecondo, setAlboSecondo] = useState("");
@@ -1117,6 +1119,14 @@ export default function DashboardLega() {
 
             <button
               type="button"
+              onClick={() => setShowAnalisiRose(true)}
+              className="bg-indigo-600/25 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 px-3 py-2 rounded-lg text-xs font-black uppercase transition"
+            >
+              📊 Analisi Rose
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowRegolamentoPubblico(true)}
               className="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-3 py-2 rounded-lg text-xs font-black uppercase transition"
             >
@@ -1492,6 +1502,14 @@ export default function DashboardLega() {
         onClose={() => setShowImportLegheModal(false)}
         defaultBudget={parseInt(lega?.budget || "500")}
         onConfirmImport={handleConfirmImportLegheFc}
+      />
+
+      {/* MODALE RIEPILOGO FINANZIARIO & ANALISI ROSE */}
+      <AnalisiRoseModal
+        isOpen={showAnalisiRose}
+        onClose={() => setShowAnalisiRose(false)}
+        lega={lega}
+        squadre={squadre}
       />
 
       {/* MODAL REGOLAMENTO PUBBLICO DI LEGA (VISIBILE A TUTTI) */}
