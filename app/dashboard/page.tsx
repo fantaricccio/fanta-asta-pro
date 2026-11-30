@@ -87,7 +87,7 @@ export default function DashboardLega() {
   const [editLogo, setEditLogo] = useState("");
   const [logoErrorMsg, setLogoErrorMsg] = useState("");
 
-  // Modal Albo d'Oro Storico
+  // Modal Albo d'Oro & Analisi Rose
   const [showAlboDoro, setShowAlboDoro] = useState(false);
   const [showAnalisiRose, setShowAnalisiRose] = useState(false);
   const [alboStagione, setAlboStagione] = useState("2025/2026");
@@ -99,7 +99,7 @@ export default function DashboardLega() {
   const [showRegiaAdmin, setShowRegiaAdmin] = useState(false);
   const [regiaTab, setRegiaTab] = useState<"asta" | "riparazione" | "inviti" | "import_export" | "regolamento">("asta");
 
-  // Regolamento Ufficiale di Lega (Visualizzazione pubblica & Editor Admin)
+  // Regolamento Ufficiale di Lega
   const [showRegolamentoPubblico, setShowRegolamentoPubblico] = useState(false);
   const [regolamentoDraft, setRegolamentoDraft] = useState<RegolamentoLegaFC>(DEFAULT_REGOLAMENTO_FC);
   const [salvandoRegolamento, setSalvandoRegolamento] = useState(false);
@@ -118,7 +118,8 @@ export default function DashboardLega() {
   const [inviteEmailDest, setInviteEmailDest] = useState("");
   const [invioEmailInCorso, setInvioEmailInCorso] = useState(false);
 
-  // Gestione Sessioni Riparazione & Svincoli (incluso Svincoli al Buio)
+  // Wizard Guidato Riparazione & Svincoli (3 step sempre modificabili/riavviabili)
+  const [ripWizardStep, setRipWizardStep] = useState<1 | 2 | 3>(1);
   const [modalitaSvincoliAdmin, setModalitaSvincoliAdmin] = useState(false);
   const [svincoloTarget, setSvincoloTarget] = useState<{ squadra: any; calciatore: any; ruolo: string } | null>(null);
   const [tipoSvincolo, setTipoSvincolo] = useState<"volontario" | "cessione">("volontario");
@@ -662,6 +663,20 @@ export default function DashboardLega() {
   const sessioniRiparazione: any[] = lega?.sessioniRiparazione || [];
   const sessioneAttiva = sessioniRiparazione.find((s) => s.attiva);
 
+  const resetWizardRiparazione = () => {
+    setRipWizardStep(1);
+    setRipMaxCambiTot("5");
+    setRipMaxP("");
+    setRipMaxD("");
+    setRipMaxC("");
+    setRipMaxA("");
+    setRipPercVolontario("50");
+    setRipPercAsterisco("100");
+    setRipBloccoEx("questa_riparazione");
+    setRipChiSvincola("admin");
+    setRipDurataOre("48");
+  };
+
   const creaEApriSessioneRiparazione = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!legaId || !isAdminLega) return;
@@ -678,7 +693,7 @@ export default function DashboardLega() {
       nome: sanitizeText(nomeNuovaRip, 40) || `Riparazione ${sessioniRiparazione.length + 1}`,
       attiva: true,
       finestraSvincoliAperta: true,
-      chiSvincola: ripChiSvincola, // "admin" | "partecipanti" | "buio"
+      chiSvincola: ripChiSvincola,
       scadenzaSvincoli: scadenza,
       maxCambiTotali: Math.max(1, parseInt(ripMaxCambiTot) || 5),
       vincoliReparto: {
@@ -708,6 +723,7 @@ export default function DashboardLega() {
     );
 
     if (ripChiSvincola === "admin") setModalitaSvincoliAdmin(true);
+    setRipWizardStep(1);
     setShowRegiaAdmin(false);
   };
 
@@ -741,7 +757,6 @@ export default function DashboardLega() {
       scadenzaNonSuperata
   );
 
-  // Lista svincoli al buio inseriti dalla MIA squadra (visibile SOLO al proprietario della squadra)
   const mieiSvincoliBuio: any[] =
     sessioneAttiva && miaSquadra
       ? Object.values(lega?.svincoliSegreti?.[sessioneAttiva.id]?.[`squadra_${miaSquadra.id}`] || {})
@@ -767,7 +782,6 @@ export default function DashboardLega() {
     setTipoSvincolo(hasAsterisco(calciatore) ? "cessione" : "volontario");
   };
 
-  // Prenota o aggiorna svincolo al buio (segreto fino alla chiusura)
   const prenotaSvincoloAlBuio = async () => {
     if (!legaId || !svincoloTarget || !sessioneAttiva || !miaSquadra) return;
     const { calciatore, ruolo } = svincoloTarget;
@@ -814,7 +828,6 @@ export default function DashboardLega() {
     );
   };
 
-  // Rivela ed esegue simultaneamente tutti gli svincoli al buio alla fine del mercato
   const rivelaEApplicaSvincoliAlBuio = async () => {
     if (!legaId || !sessioneAttiva || !isAdminLega) return;
 
@@ -911,7 +924,6 @@ export default function DashboardLega() {
   const eseguiSvincolo = async () => {
     if (!legaId || !svincoloTarget || salvandoSvincolo) return;
 
-    // Se la sessione è in modalità "Al Buio", salva nella lista segreta del partecipante
     if (finestraBuioAperta && miaSquadra && miaSquadra.id === svincoloTarget.squadra.id) {
       await prenotaSvincoloAlBuio();
       return;
@@ -1138,7 +1150,7 @@ export default function DashboardLega() {
               onClick={() => setShowAlboDoro(true)}
               className="bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 px-3 py-2 rounded-lg text-xs font-black uppercase transition"
             >
-              🏆 Albo d'Oro
+              🏆 Albo d&apos;Oro
             </button>
 
             <select
@@ -1512,7 +1524,7 @@ export default function DashboardLega() {
         squadre={squadre}
       />
 
-      {/* MODAL REGOLAMENTO PUBBLICO DI LEGA (VISIBILE A TUTTI) */}
+      {/* MODAL REGOLAMENTO PUBBLICO DI LEGA */}
       {showRegolamentoPubblico && (
         <div
           onClick={() => setShowRegolamentoPubblico(false)}
@@ -1567,7 +1579,7 @@ export default function DashboardLega() {
         </div>
       )}
 
-      {/* MODAL REGIA UNIFICATA ADMIN (TUTTI I COMANDI IN UN UNICO PANNELLO A SCHEDE) */}
+      {/* MODAL REGIA UNIFICATA ADMIN */}
       {showRegiaAdmin && isAdminLega && (
         <div
           onClick={() => setShowRegiaAdmin(false)}
@@ -1599,7 +1611,7 @@ export default function DashboardLega() {
             <div className="flex flex-wrap gap-1.5 bg-slate-950 p-2 border-b border-slate-800">
               {[
                 { id: "asta", label: "⚡ Sala Asta & Reset" },
-                { id: "riparazione", label: "🔄 Riparazione & Svincoli" },
+                { id: "riparazione", label: "🧙‍♂️ Riparazione & Svincoli" },
                 { id: "inviti", label: `✉️ Inviti (${slotLiberiCount})` },
                 { id: "import_export", label: "📥 Import / Export FC" },
                 { id: "regolamento", label: "📜 Regolamento Leghe FC" },
@@ -1630,6 +1642,7 @@ export default function DashboardLega() {
                     >
                       <option value="manuale">In Presenza / Manuale (Solo Admin assegna)</option>
                       <option value="online">Online a Distanza (Turni Poker e rilanci live)</option>
+                      <option value="buste">Busta Chiusa per Svincolati</option>
                     </select>
                   </div>
 
@@ -1714,7 +1727,7 @@ export default function DashboardLega() {
                 </form>
               )}
 
-              {/* SCHEDA 2: RIPARAZIONE & SVINCOLI (ANCHE AL BUIO) */}
+              {/* SCHEDA 2: WIZARD GUIDATO RIPARAZIONE & SVINCOLI (ANCHE AL BUIO) */}
               {regiaTab === "riparazione" && (
                 <div className="space-y-5">
                   {sessioneAttiva && (
@@ -1770,118 +1783,265 @@ export default function DashboardLega() {
                     </div>
                   )}
 
-                  <form onSubmit={creaEApriSessioneRiparazione} className="space-y-4">
-                    <h4 className="font-black text-amber-400 uppercase tracking-wider border-b border-slate-800 pb-1">
-                      Avvia Nuova Sessione di Riparazione / Svincoli
-                    </h4>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Nome Sessione</label>
-                        <input
-                          type="text"
-                          required
-                          value={nomeNuovaRip}
-                          onChange={(e) => setNomeNuovaRip(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Max Cambi Totali</label>
-                        <input
-                          type="number"
-                          min="1"
-                          max="25"
-                          required
-                          value={ripMaxCambiTot}
-                          onChange={(e) => setRipMaxCambiTot(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          % Rimborso Volontario
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={ripPercVolontario}
-                          onChange={(e) => setRipPercVolontario(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          % Rimborso con * (Estero)
-                        </label>
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={ripPercAsterisco}
-                          onChange={(e) => setRipPercAsterisco(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                        Modalità Svincoli
-                      </label>
-                      <select
-                        value={ripChiSvincola}
-                        onChange={(e) => setRipChiSvincola(e.target.value as any)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                  {/* WIZARD GUIDATO NUOVA RIPARAZIONE */}
+                  <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="bg-slate-800/80 px-4 py-3 flex justify-between items-center border-b border-slate-700">
+                      <span className="font-black text-amber-400 uppercase">
+                        🧙‍♂️ Wizard Guidato Nuova Riparazione
+                      </span>
+                      <button
+                        type="button"
+                        onClick={resetWizardRiparazione}
+                        className="text-[11px] text-slate-300 hover:text-amber-400 font-bold"
                       >
-                        <option value="admin">Solo l&apos;Admin (Taglio immediato sul tabellone)</option>
-                        <option value="partecipanti">Partecipanti in autonomia (Taglio immediato pubblico)</option>
-                        <option value="buio">🕵️ Svincoli al Buio (Segreti fino alla chiusura del tempo)</option>
-                      </select>
+                        🔄 Resetta Wizard
+                      </button>
                     </div>
 
-                    {(ripChiSvincola === "partecipanti" || ripChiSvincola === "buio") && (
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                          Durata Finestra Mercato (in Ore — es. 48 = 2 giorni, vuoto = chiusura manuale Admin)
-                        </label>
-                        <input
-                          type="number"
-                          min="1"
-                          placeholder="Es. 48"
-                          value={ripDurataOre}
-                          onChange={(e) => setRipDurataOre(e.target.value)}
-                          className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
-                        />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
-                        Divieto Riacquisto Ex Giocatori
-                      </label>
-                      <select
-                        value={ripBloccoEx}
-                        onChange={(e) => setRipBloccoEx(e.target.value as any)}
-                        className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
-                      >
-                        <option value="questa_riparazione">Sì, vietato SOLO in questa riparazione</option>
-                        <option value="permanente">Sì, vietato in questa E nelle successive</option>
-                        <option value="nessuno">Nessun divieto</option>
-                      </select>
+                    {/* Stepper cliccabile */}
+                    <div className="grid grid-cols-3 border-b border-slate-800 text-[11px]">
+                      {[
+                        { s: 1, label: "1. Rose & Nome" },
+                        { s: 2, label: "2. Cambi & Rimborsi" },
+                        { s: 3, label: "3. Svincoli & Avvio" },
+                      ].map((item) => (
+                        <button
+                          key={item.s}
+                          type="button"
+                          onClick={() => setRipWizardStep(item.s as any)}
+                          className={`py-2.5 font-black uppercase border-b-2 transition ${
+                            ripWizardStep === item.s
+                              ? "border-amber-400 text-amber-400 bg-slate-900"
+                              : "border-transparent text-slate-500 hover:text-white"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
                     </div>
 
-                    <button
-                      type="submit"
-                      className="w-full bg-rose-600 hover:bg-rose-500 text-white font-black uppercase py-3.5 rounded-xl shadow-lg"
-                    >
-                      Avvia Sessione Riparazione
-                    </button>
-                  </form>
+                    <form onSubmit={creaEApriSessioneRiparazione} className="p-4 space-y-4">
+                      {ripWizardStep === 1 && (
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                              Nome della Sessione di Riparazione
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={nomeNuovaRip}
+                              onChange={(e) => setNomeNuovaRip(e.target.value)}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                            />
+                          </div>
+
+                          <div className="bg-slate-900 border border-indigo-500/30 rounded-xl p-3.5 space-y-2">
+                            <div className="font-bold text-indigo-300">
+                              Vuoi sincronizzare prima le rose attuali da Leghe Fantacalcio?
+                            </div>
+                            <p className="text-[11px] text-slate-400">
+                              Se hai fatto scambi o movimenti su Leghe FC, puoi importare il file aggiornato prima di aprire gli svincoli; altrimenti prosegui con le rose già presenti qui.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowRegiaAdmin(false);
+                                setShowImportLegheModal(true);
+                              }}
+                              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px]"
+                            >
+                              📥 Importa Rose da Leghe FC
+                            </button>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setRipWizardStep(2)}
+                              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-5 py-2.5 rounded-xl"
+                            >
+                              Avanti: Cambi &amp; Rimborsi →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {ripWizardStep === 2 && (
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-3 gap-3">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                                Max Cambi Totali
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="25"
+                                required
+                                value={ripMaxCambiTot}
+                                onChange={(e) => setRipMaxCambiTot(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                                % Rimborso Volontario
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={ripPercVolontario}
+                                onChange={(e) => setRipPercVolontario(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                                % Rimborso con *
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                value={ripPercAsterisco}
+                                onChange={(e) => setRipPercAsterisco(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
+                              />
+                            </div>
+                          </div>
+
+                          {!isMantra && (
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                                Limite Cambi per Reparto (opzionale — lascia vuoto per nessun limite)
+                              </label>
+                              <div className="grid grid-cols-4 gap-2">
+                                {[
+                                  { label: "Max P", val: ripMaxP, set: setRipMaxP },
+                                  { label: "Max D", val: ripMaxD, set: setRipMaxD },
+                                  { label: "Max C", val: ripMaxC, set: setRipMaxC },
+                                  { label: "Max A", val: ripMaxA, set: setRipMaxA },
+                                ].map((r) => (
+                                  <input
+                                    key={r.label}
+                                    type="number"
+                                    min="0"
+                                    max="25"
+                                    placeholder={r.label}
+                                    value={r.val}
+                                    onChange={(e) => r.set(e.target.value)}
+                                    className="bg-slate-900 border border-slate-700 rounded-lg p-2 text-center text-white font-bold"
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                              Divieto Riacquisto Ex Giocatori
+                            </label>
+                            <select
+                              value={ripBloccoEx}
+                              onChange={(e) => setRipBloccoEx(e.target.value as any)}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                            >
+                              <option value="questa_riparazione">Sì, vietato SOLO in questa riparazione</option>
+                              <option value="permanente">Sì, vietato in questa E nelle successive</option>
+                              <option value="nessuno">Nessun divieto</option>
+                            </select>
+                          </div>
+
+                          <div className="flex justify-between">
+                            <button
+                              type="button"
+                              onClick={() => setRipWizardStep(1)}
+                              className="bg-slate-800 text-white font-bold px-4 py-2 rounded-xl"
+                            >
+                              ← Indietro
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRipWizardStep(3)}
+                              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-5 py-2.5 rounded-xl"
+                            >
+                              Avanti: Svincoli &amp; Avvio →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {ripWizardStep === 3 && (
+                        <div className="space-y-4">
+                          <div>
+                            <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                              Chi e come esegue gli svincoli?
+                            </label>
+                            <select
+                              value={ripChiSvincola}
+                              onChange={(e) => setRipChiSvincola(e.target.value as any)}
+                              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                            >
+                              <option value="admin">Solo l&apos;Admin (Taglio immediato sul tabellone)</option>
+                              <option value="partecipanti">Partecipanti in autonomia (Taglio immediato pubblico)</option>
+                              <option value="buio">🕵️ Svincoli al Buio (Segreti fino alla chiusura del tempo)</option>
+                            </select>
+                          </div>
+
+                          {(ripChiSvincola === "partecipanti" || ripChiSvincola === "buio") && (
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">
+                                Durata Finestra Mercato (in Ore — es. 48 = 2 giorni, vuoto = chiusura manuale Admin)
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder="Es. 48"
+                                value={ripDurataOre}
+                                onChange={(e) => setRipDurataOre(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                              />
+                            </div>
+                          )}
+
+                          <div className="bg-slate-900 border border-amber-500/30 rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
+                            <div>
+                              <strong>Riepilogo:</strong> {nomeNuovaRip} • Max <strong>{ripMaxCambiTot}</strong> cambi •
+                              Rimborso <strong>{ripPercVolontario}%</strong> (<strong>{ripPercAsterisco}%</strong> con *)
+                            </div>
+                            <div>
+                              Modalità:{" "}
+                              <strong className="text-amber-400">
+                                {ripChiSvincola === "buio"
+                                  ? `Svincoli al Buio (${ripDurataOre || "manuale"} ore)`
+                                  : ripChiSvincola === "partecipanti"
+                                  ? "Partecipanti autonomi"
+                                  : "Admin manuale"}
+                              </strong>
+                            </div>
+                          </div>
+
+                          <div className="flex justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setRipWizardStep(2)}
+                              className="bg-slate-800 text-white font-bold px-4 py-3 rounded-xl"
+                            >
+                              ← Indietro
+                            </button>
+                            <button
+                              type="submit"
+                              className="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-black uppercase py-3 rounded-xl shadow-lg"
+                            >
+                              Avvia Sessione Riparazione
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </form>
+                  </div>
                 </div>
               )}
 
@@ -2245,7 +2405,7 @@ export default function DashboardLega() {
             className="bg-slate-800 rounded-2xl shadow-2xl border border-amber-500/40 w-full max-w-lg overflow-hidden max-h-[88vh] flex flex-col"
           >
             <div className="bg-gradient-to-r from-amber-600 to-yellow-700 p-4 flex justify-between items-center">
-              <h3 className="text-lg font-black text-white">🏆 Albo d'Oro • {lega?.nomeLega}</h3>
+              <h3 className="text-lg font-black text-white">🏆 Albo d&apos;Oro • {lega?.nomeLega}</h3>
               <button
                 type="button"
                 onClick={() => setShowAlboDoro(false)}
@@ -2295,7 +2455,7 @@ export default function DashboardLega() {
                     type="submit"
                     className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase py-2.5 rounded-lg text-xs"
                   >
-                    Aggiungi all'Albo d'Oro
+                    Aggiungi all&apos;Albo d&apos;Oro
                   </button>
                 </form>
               )}
@@ -2303,7 +2463,7 @@ export default function DashboardLega() {
               <div className="space-y-2.5">
                 {alboDoroLista.length === 0 ? (
                   <p className="text-xs text-slate-400 italic text-center py-6">
-                    Nessuna stagione registrata nell'Albo d'Oro di questa lega.
+                    Nessuna stagione registrata nell&apos;Albo d&apos;Oro di questa lega.
                   </p>
                 ) : (
                   alboDoroLista.map((voce) => (

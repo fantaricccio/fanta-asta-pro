@@ -32,6 +32,8 @@ export default function HomePortale() {
   const [mieLeghe, setMieLeghe] = useState<any[]>([]);
   const [miaLicenza, setMiaLicenza] = useState<any>(null);
 
+  // Stato Wizard Creazione Lega (4 step guidati, sempre modificabili)
+  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
   const [formData, setFormData] = useState({
     nomeLega: "",
     modalita: "classic",
@@ -43,6 +45,9 @@ export default function HomePortale() {
     attaccanti: "6",
     portieriMantra: "3",
     totaleRosaMantra: "26",
+    astaModalita: "manuale",
+    astaChiamata: "libera",
+    astaTimerSecondi: "8",
   });
 
   useEffect(() => {
@@ -138,7 +143,7 @@ export default function HomePortale() {
         privacyAcceptedAt: new Date().toISOString(),
       });
     } catch {
-      // Non blocca l'accesso in caso di regole restrittive
+      // Non blocca l'accesso
     }
   };
 
@@ -203,9 +208,30 @@ export default function HomePortale() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const resetWizardIniziale = () => {
+    setWizardStep(1);
+    setFormData({
+      nomeLega: "",
+      modalita: "classic",
+      partecipanti: "8",
+      budget: "500",
+      portieri: "3",
+      difensori: "8",
+      centrocampisti: "8",
+      attaccanti: "6",
+      portieriMantra: "3",
+      totaleRosaMantra: "26",
+      astaModalita: "manuale",
+      astaChiamata: "libera",
+      astaTimerSecondi: "8",
+    });
+  };
+
   const handleSalvaNuovaLega = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !puoCreareNuovaLega) return;
+
+    const cleanName = sanitizeText(formData.nomeLega, 50) || "Nuova Lega Fantacalcio";
 
     try {
       const legheRef = ref(db, "leghe");
@@ -237,18 +263,26 @@ export default function HomePortale() {
       }
 
       await set(nuovaLegaRef, {
-        ...formData,
-        nomeLega: sanitizeText(formData.nomeLega, 50),
+        nomeLega: cleanName,
+        modalita: formData.modalita,
+        partecipanti: formData.partecipanti,
+        budget: formData.budget,
+        portieri: formData.portieri,
+        difensori: formData.difensori,
+        centrocampisti: formData.centrocampisti,
+        attaccanti: formData.attaccanti,
+        portieriMantra: formData.portieriMantra,
+        totaleRosaMantra: formData.totaleRosaMantra,
         adminUid: user.uid,
         adminEmail: user.email?.toLowerCase(),
         adminName: user.displayName || user.email?.split("@")[0] || "Admin",
         squadre: squadreIniziali,
         faseAttivaNome: "Prima Asta",
         impostazioniAsta: {
-          modalita: "manuale",
-          chiamata: "libera",
+          modalita: formData.astaModalita,
+          chiamata: formData.astaChiamata,
           ruoloAttivo: "TUTTI",
-          timerSecondi: 5,
+          timerSecondi: Math.min(60, Math.max(3, parseInt(formData.astaTimerSecondi) || 8)),
         },
         createdAt: new Date().toISOString(),
       });
@@ -398,7 +432,7 @@ export default function HomePortale() {
     <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
         
-        {/* HEADER UTENTE CON STATO LICENZA + INSTALLA APP + SUPPORTO + TEMA */}
+        {/* HEADER UTENTE */}
         <header className="bg-slate-800 rounded-xl p-4 border border-slate-700 shadow-lg flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white">
@@ -485,24 +519,58 @@ export default function HomePortale() {
           )}
         </section>
 
-        {/* CREAZIONE LEGA (Solo se in possesso di Licenza Admin attiva) */}
+        {/* WIZARD GUIDATO CREAZIONE LEGA / ASTA INIZIALE */}
         {puoCreareNuovaLega ? (
-          <div className="bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-center">
-              <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">⚽ Crea una Nuova Lega</h1>
-              <p className="text-blue-100 mt-1 text-sm font-medium">
-                Slot licenza disponibili: {maxLegheConsentite - legheCreateDaMe} su {maxLegheConsentite}
-              </p>
+          <div className="bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden">
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 flex flex-col sm:flex-row justify-between items-center gap-3">
+              <div>
+                <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">
+                  🧙‍♂️ Wizard Configurazione Asta Iniziale
+                </h1>
+                <p className="text-blue-100 mt-0.5 text-xs font-medium">
+                  Slot licenza disponibili: {maxLegheConsentite - legheCreateDaMe} su {maxLegheConsentite} • Potrai cambiare ogni regola anche dopo!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetWizardIniziale}
+                className="bg-black/25 hover:bg-black/40 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0"
+              >
+                🔄 Ricomincia Wizard
+              </button>
             </div>
 
-            <form onSubmit={handleSalvaNuovaLega} className="p-6 md:p-8 space-y-8">
-              <section>
-                <h2 className="text-lg font-bold text-amber-400 border-b border-slate-600 pb-2 mb-4 uppercase tracking-wider">
-                  1. Impostazioni Generali
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-slate-300 mb-1">Nome Lega</label>
+            {/* Barra Step Cliccabile (puoi saltare o tornare a qualsiasi step) */}
+            <div className="grid grid-cols-4 bg-slate-900 border-b border-slate-700 text-xs">
+              {[
+                { step: 1, label: "1. Lega & Formato" },
+                { step: 2, label: "2. Budget & Rose" },
+                { step: 3, label: "3. Regole Sala Asta" },
+                { step: 4, label: "4. Riepilogo & Via" },
+              ].map((s) => (
+                <button
+                  key={s.step}
+                  type="button"
+                  onClick={() => setWizardStep(s.step as any)}
+                  className={`py-3 px-2 font-black uppercase text-center border-b-2 transition ${
+                    wizardStep === s.step
+                      ? "border-amber-400 text-amber-400 bg-slate-800/60"
+                      : "border-transparent text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSalvaNuovaLega} className="p-6 md:p-8 space-y-6">
+              {/* STEP 1: IDENTITÀ & FORMATO */}
+              {wizardStep === 1 && (
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-black uppercase text-amber-400 mb-1.5">
+                      Nome della tua Lega *
+                    </label>
                     <input
                       type="text"
                       name="nomeLega"
@@ -510,145 +578,327 @@ export default function HomePortale() {
                       placeholder="Es. Fantaricccio 2026/2027"
                       value={formData.nomeLega}
                       onChange={handleChange}
-                      className="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white"
+                      className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-white font-bold"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-1">Modalità di Gioco</label>
-                    <select
-                      name="modalita"
-                      value={formData.modalita}
-                      onChange={handleChange}
-                      className="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white font-bold"
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-black uppercase text-slate-300 mb-1.5">
+                        Modalità di Gioco
+                      </label>
+                      <select
+                        name="modalita"
+                        value={formData.modalita}
+                        onChange={handleChange}
+                        className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-white font-bold"
+                      >
+                        <option value="classic">Classic (Ruoli P, D, C, A)</option>
+                        <option value="mantra">Mantra (Multi-ruolo Por, Dd, Ds, Dc, E, M, C, W, T, A, Pc)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black uppercase text-slate-300 mb-1.5">
+                        Numero Partecipanti
+                      </label>
+                      <select
+                        name="partecipanti"
+                        value={formData.partecipanti}
+                        onChange={handleChange}
+                        className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-white font-bold"
+                      >
+                        <option value="6">6 Squadre</option>
+                        <option value="8">8 Squadre</option>
+                        <option value="10">10 Squadre</option>
+                        <option value="12">12 Squadre</option>
+                        <option value="14">14 Squadre</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(2)}
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
                     >
-                      <option value="classic">Classic (P, D, C, A)</option>
-                      <option value="mantra">Mantra (Multi-ruolo Por, Dd, Ds, Dc, E, M, C, W, T, A, Pc)</option>
-                    </select>
+                      Avanti: Budget &amp; Rose →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 2: BUDGET & COMPOSIZIONE ROSA CON PRESET RAPIDI */}
+              {wizardStep === 2 && (
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-slate-700 text-xs">
+                    <span className="font-bold text-slate-300">Preset Rapidi Leghe FC:</span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            budget: "500",
+                            portieri: "3",
+                            difensori: "8",
+                            centrocampisti: "8",
+                            attaccanti: "6",
+                          })
+                        }
+                        className="bg-slate-800 hover:bg-amber-500 hover:text-slate-950 px-3 py-1.5 rounded-lg font-bold transition"
+                      >
+                        Standard 500 cr (3-8-8-6)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFormData({
+                            ...formData,
+                            budget: "1000",
+                            portieri: "3",
+                            difensori: "8",
+                            centrocampisti: "8",
+                            attaccanti: "6",
+                          })
+                        }
+                        className="bg-slate-800 hover:bg-amber-500 hover:text-slate-950 px-3 py-1.5 rounded-lg font-bold transition"
+                      >
+                        Lega Pro 1000 cr (3-8-8-6)
+                      </button>
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-semibold text-slate-300 mb-1">Numero Partecipanti</label>
-                    <select
-                      name="partecipanti"
-                      value={formData.partecipanti}
-                      onChange={handleChange}
-                      className="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white"
-                    >
-                      <option value="6">6 Squadre</option>
-                      <option value="8">8 Squadre</option>
-                      <option value="10">10 Squadre</option>
-                      <option value="12">12 Squadre</option>
-                      <option value="14">14 Squadre</option>
-                    </select>
-                  </div>
-
-                  <div className="md:col-span-2">
-                    <label className="block text-sm font-semibold text-slate-300 mb-1">Budget Iniziale (Crediti)</label>
+                    <label className="block text-xs font-black uppercase text-amber-400 mb-1.5">
+                      Budget Iniziale per Squadra (Crediti)
+                    </label>
                     <input
                       type="number"
                       name="budget"
                       min="1"
                       value={formData.budget}
                       onChange={handleChange}
-                      className="w-full bg-slate-700 border border-slate-600 rounded-lg p-3 text-white"
+                      className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-white font-black text-lg"
                     />
                   </div>
+
+                  {formData.modalita === "classic" ? (
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                      {[
+                        { name: "portieri", label: "Portieri", val: formData.portieri, border: "border-yellow-500" },
+                        { name: "difensori", label: "Difensori", val: formData.difensori, border: "border-green-500" },
+                        { name: "centrocampisti", label: "Centrocamp.", val: formData.centrocampisti, border: "border-blue-500" },
+                        { name: "attaccanti", label: "Attaccanti", val: formData.attaccanti, border: "border-red-500" },
+                      ].map((rep) => (
+                        <div key={rep.name}>
+                          <label className="block text-xs font-bold text-slate-400 uppercase mb-1">{rep.label}</label>
+                          <input
+                            type="number"
+                            name={rep.name}
+                            min="1"
+                            value={rep.val}
+                            onChange={handleChange}
+                            className={`w-full bg-slate-900 border-l-4 ${rep.border} rounded-lg p-3 text-center text-white font-mono font-bold`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Slot Portieri (Por)</label>
+                        <input
+                          type="number"
+                          name="portieriMantra"
+                          min="1"
+                          max="5"
+                          value={formData.portieriMantra}
+                          onChange={handleChange}
+                          className="w-full bg-slate-900 border-l-4 border-yellow-500 rounded-lg p-3 text-center text-white font-mono font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Totale Rosa Mantra</label>
+                        <input
+                          type="number"
+                          name="totaleRosaMantra"
+                          min="15"
+                          max="40"
+                          value={formData.totaleRosaMantra}
+                          onChange={handleChange}
+                          className="w-full bg-slate-900 border-l-4 border-purple-500 rounded-lg p-3 text-center text-white font-mono font-bold"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-between pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(1)}
+                      className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3 rounded-xl text-xs uppercase"
+                    >
+                      ← Indietro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(3)}
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
+                    >
+                      Avanti: Regole Sala Asta →
+                    </button>
+                  </div>
                 </div>
-              </section>
+              )}
 
-              <section>
-                <h2 className="text-lg font-bold text-amber-400 border-b border-slate-600 pb-2 mb-4 uppercase tracking-wider">
-                  2. Composizione Rosa ({formData.modalita === "mantra" ? "Mantra" : "Classic"})
-                </h2>
+              {/* STEP 3: MODALITÀ SALA ASTA */}
+              {wizardStep === 3 && (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div
+                      onClick={() => setFormData({ ...formData, astaModalita: "manuale" })}
+                      className={`p-4 rounded-xl border-2 cursor-pointer transition space-y-1 ${
+                        formData.astaModalita === "manuale"
+                          ? "bg-blue-950/50 border-blue-500"
+                          : "bg-slate-900 border-slate-700"
+                      }`}
+                    >
+                      <div className="font-black text-white text-sm">🎙️ In Presenza / Manuale</div>
+                      <p className="text-xs text-slate-300">
+                        Fate l&apos;asta dal vivo o in videochiamata e solo l&apos;Admin registra chi ha vinto il calciatore e a che prezzo.
+                      </p>
+                    </div>
 
-                {formData.modalita === "classic" ? (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Portieri</label>
-                      <input
-                        type="number"
-                        name="portieri"
-                        min="1"
-                        value={formData.portieri}
-                        onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-yellow-500 rounded-lg p-2.5 text-center text-white font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Difensori</label>
-                      <input
-                        type="number"
-                        name="difensori"
-                        min="1"
-                        value={formData.difensori}
-                        onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-green-500 rounded-lg p-2.5 text-center text-white font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Centrocamp.</label>
-                      <input
-                        type="number"
-                        name="centrocampisti"
-                        min="1"
-                        value={formData.centrocampisti}
-                        onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-blue-500 rounded-lg p-2.5 text-center text-white font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Attaccanti</label>
-                      <input
-                        type="number"
-                        name="attaccanti"
-                        min="1"
-                        value={formData.attaccanti}
-                        onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-red-500 rounded-lg p-2.5 text-center text-white font-mono font-bold"
-                      />
+                    <div
+                      onClick={() => setFormData({ ...formData, astaModalita: "online" })}
+                      className={`p-4 rounded-xl border-2 cursor-pointer transition space-y-1 ${
+                        formData.astaModalita === "online"
+                          ? "bg-emerald-950/50 border-emerald-500"
+                          : "bg-slate-900 border-slate-700"
+                      }`}
+                    >
+                      <div className="font-black text-white text-sm">⚡ Online a Distanza (Turni Poker)</div>
+                      <p className="text-xs text-slate-300">
+                        Ogni presidente chiama a turno dal proprio dispositivo e rilancia in diretta con conto alla rovescia.
+                      </p>
                     </div>
                   </div>
-                ) : (
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Slot Portieri (Por)</label>
-                      <input
-                        type="number"
-                        name="portieriMantra"
-                        min="1"
-                        max="5"
-                        value={formData.portieriMantra}
-                        onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-yellow-500 rounded-lg p-3 text-center text-white font-mono font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase mb-1">
-                        Totale Giocatori in Rosa
+                      <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                        Ordine Chiamata Giocatori
                       </label>
-                      <input
-                        type="number"
-                        name="totaleRosaMantra"
-                        min="15"
-                        max="40"
-                        value={formData.totaleRosaMantra}
+                      <select
+                        name="astaChiamata"
+                        value={formData.astaChiamata}
                         onChange={handleChange}
-                        className="w-full bg-slate-700 border-l-4 border-purple-500 rounded-lg p-3 text-center text-white font-mono font-bold"
-                      />
+                        className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3 text-white text-xs font-bold"
+                      >
+                        <option value="libera">Chiamata Libera / Turni Poker</option>
+                        <option value="random">Estrazione Casuale (Random)</option>
+                        <option value="alfabetica">Ordine Alfabetico (A → Z)</option>
+                      </select>
                     </div>
-                  </div>
-                )}
-              </section>
 
-              <div className="pt-2">
-                <button
-                  type="submit"
-                  className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-900 font-black text-lg py-4 rounded-xl shadow-lg uppercase tracking-widest"
-                >
-                  Crea Lega Ora
-                </button>
-              </div>
+                    {formData.astaModalita === "online" && (
+                      <div>
+                        <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                          Secondi Timer Rilancio
+                        </label>
+                        <input
+                          type="number"
+                          name="astaTimerSecondi"
+                          min="3"
+                          max="60"
+                          value={formData.astaTimerSecondi}
+                          onChange={handleChange}
+                          className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3 text-white text-center font-bold"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-between pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(2)}
+                      className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3 rounded-xl text-xs uppercase"
+                    >
+                      ← Indietro
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(4)}
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
+                    >
+                      Avanti: Riepilogo Finale →
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 4: RIEPILOGO & CREAZIONE */}
+              {wizardStep === 4 && (
+                <div className="space-y-5">
+                  <div className="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-3 text-xs">
+                    <div className="font-black uppercase text-amber-400">Riepilogo Configurazione Lega</div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      <div>
+                        <span className="text-slate-400 block">Nome Lega</span>
+                        <strong className="text-white text-sm">{formData.nomeLega || "Nuova Lega"}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Formato &amp; Squadre</span>
+                        <strong className="text-white">
+                          {formData.modalita.toUpperCase()} • {formData.partecipanti} Squadre
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Budget Iniziale</span>
+                        <strong className="text-amber-400">{formData.budget} crediti</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Composizione Rosa</span>
+                        <strong className="text-white">
+                          {formData.modalita === "mantra"
+                            ? `${formData.portieriMantra} Por / ${formData.totaleRosaMantra} Tot`
+                            : `P:${formData.portieri} D:${formData.difensori} C:${formData.centrocampisti} A:${formData.attaccanti}`}
+                        </strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Sala Asta</span>
+                        <strong className="text-emerald-400 uppercase">{formData.astaModalita}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block">Chiamata</span>
+                        <strong className="text-white uppercase">{formData.astaChiamata}</strong>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-800">
+                      💡 Una volta creata la lega, potrai modificare qualsiasi impostazione dalla <strong>⚙️ Regia Admin</strong> della Dashboard.
+                    </p>
+                  </div>
+
+                  <div className="flex justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(3)}
+                      className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3.5 rounded-xl text-xs uppercase"
+                    >
+                      ← Modifica Regole
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-base py-3.5 rounded-xl shadow-lg uppercase tracking-wider"
+                    >
+                      Crea Lega &amp; Apri Tabellone →
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
           </div>
         ) : (
