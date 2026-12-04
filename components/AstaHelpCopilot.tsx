@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect, useState } from "react";
 
 interface ChatMessage {
   sender: "ai" | "user";
@@ -39,10 +38,10 @@ const ADMIN_GUIDES = [
 const PLAYER_GUIDES = [
   {
     q: "1. Come fare un'offerta durante l'asta live?",
-    a: "Quando un calciatore è sul banditore, usa i tasti rapidi (+1, +5, +10) oppure inserisci la cifra e premi 'Offri'. Il sistema impedisce automaticamente di superare la tua Offerta Massima consentita.",
+    a: "Quando un calciatore è sul banditore, usa i tasti rapidi (+1, +5, +10) oppure digita la cifra e premi 'Offri'. Il sistema impedisce automaticamente di superare la tua Offerta Massima consentita.",
   },
   {
-    q: "2. Come viene calcolata l'Offerta Massima (Max Off.)?",
+    q: "2. Come vengono calcolati i crediti massimi spendibili?",
     a: "Per garantirti di completare tutti gli slot della rosa (es. 3P, 8D, 8C, 6A), il sistema riserva 1 credito per ogni slot ancora vuoto. Esempio: con 100 crediti e 5 slot vuoti, la tua Max Offerta è 96.",
   },
   {
@@ -159,7 +158,7 @@ function buildSmartReply(question: string, currentPath: string): { text: string;
 }
 
 export default function AstaHelpCopilot() {
-  const pathname = usePathname() || "/";
+  const [pathname, setPathname] = useState("/");
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"ai" | "admin" | "player">("ai");
   const [input, setInput] = useState("");
@@ -169,6 +168,12 @@ export default function AstaHelpCopilot() {
       text: "Ciao! Sono il Copilota AI di Fantaricccio FantaAsta Pro. Chiedimi qualsiasi procedura (es. Svincoli al Buio, Import Leghe FC, Timer, Regolamento, Crediti) e ti guido passo dopo passo!",
     },
   ]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setPathname(window.location.pathname || "/");
+    }
+  }, [open]);
 
   const quickPrompts = pathname.includes("/asta")
     ? [
@@ -192,7 +197,8 @@ export default function AstaHelpCopilot() {
   const sendQuestion = (questionText: string) => {
     const clean = questionText.trim();
     if (!clean) return;
-    const reply = buildSmartReply(clean, pathname);
+    const current = typeof window !== "undefined" ? window.location.pathname || "/" : pathname;
+    const reply = buildSmartReply(clean, current);
     setMessages((prev) => [
       ...prev,
       { sender: "user", text: clean },
