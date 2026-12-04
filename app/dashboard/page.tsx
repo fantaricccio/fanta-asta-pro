@@ -607,7 +607,7 @@ export default function DashboardLega() {
 
   const copiaMessaggioInvitoCompleto = async () => {
     const url = getInviteUrl();
-    const msg = `Ciao! Sei stato invitato nella lega "${lega?.nomeLega}" su FantaAsta Pro.\nClicca qui per registrarti e scegliere la tua squadra:\n${url}`;
+    const msg = `Ciao! Sei stato invitato nella lega "${lega?.nomeLega}" su Fantaricccio FantaAsta Pro.\nClicca qui per registrarti e scegliere la tua squadra:\n${url}`;
     try {
       await navigator.clipboard.writeText(msg);
       setMessaggioCopiato(true);
@@ -619,7 +619,7 @@ export default function DashboardLega() {
 
   const condividiSuWhatsApp = () => {
     const url = getInviteUrl();
-    const testo = `⚽ Unisciti alla lega "${lega?.nomeLega}" su FantaAsta Pro! Scegli la tua squadra qui: ${url}`;
+    const testo = `⚽ Unisciti alla lega "${lega?.nomeLega}" su Fantaricccio FantaAsta Pro! Scegli la tua squadra qui: ${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(testo)}`, "_blank");
   };
 
@@ -647,7 +647,7 @@ export default function DashboardLega() {
         alert(`✅ Invito inviato via email a ${dest}!`);
       } else {
         const oggetto = `Invito Lega Fantacalcio: ${lega?.nomeLega}`;
-        const corpo = `Ciao!\n\nSei stato invitato a partecipare alla lega "${lega?.nomeLega}" su FantaAsta Pro.\n\nClicca sul link qui sotto per registrarti e scegliere la tua squadra:\n${url}\n\nA presto!`;
+        const corpo = `Ciao!\n\nSei stato invitato a partecipare alla lega "${lega?.nomeLega}" su Fantaricccio FantaAsta Pro.\n\nClicca sul link qui sotto per registrarti e scegliere la tua squadra:\n${url}\n\nA presto!`;
         window.open(
           `mailto:${encodeURIComponent(dest)}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(corpo)}`,
           "_blank"
@@ -1088,10 +1088,10 @@ export default function DashboardLega() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-2.5 md:p-4 font-sans relative">
-      <div className="w-full space-y-3">
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-2.5 md:p-4 pb-24 font-sans relative">
+      <div className="max-w-[1600px] mx-auto space-y-4">
         
-        {/* HEADER PULITO E COMPATTO */}
+        {/* HEADER CON NUOVO LOGO FANTARICCCIO FANTA-ASTA PRO */}
         <header className="flex flex-col xl:flex-row justify-between items-center bg-slate-900 p-3.5 rounded-xl border border-slate-800 shadow-lg gap-3">
           <div className="flex items-center gap-3 w-full xl:w-auto">
             <button
@@ -1100,6 +1100,11 @@ export default function DashboardLega() {
             >
               ← Esci
             </button>
+            <img
+              src="/logo.jpeg"
+              alt="Fantaricccio FantaAsta Pro"
+              className="h-11 w-11 rounded-full object-cover border-2 border-amber-400/80 shrink-0 shadow"
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg md:text-xl font-black text-amber-400 truncate">
@@ -1113,6 +1118,8 @@ export default function DashboardLega() {
                 </span>
               </div>
               <div className="text-[11px] text-slate-400 font-bold mt-0.5 uppercase tracking-wider flex flex-wrap items-center gap-x-2">
+                <span className="text-amber-300/90">Fantaricccio FantaAsta Pro</span>
+                <span>•</span>
                 <span>Budget: {lega?.budget}</span>
                 <span>•</span>
                 <span>{squadre.length} Squadre</span>
@@ -1291,11 +1298,13 @@ export default function DashboardLega() {
           </div>
         )}
 
-        {/* TABELLONE ROSE */}
+        {/* TABELLONE ROSE RESPONSIVE (4 COLONNE SU DESKTOP, ZERO TAGLI IN BASSO) */}
         <div
-          className={`flex flex-row flex-nowrap gap-2.5 overflow-x-auto pb-3 ${
-            squadreVisibili.length === 1 ? "justify-center" : ""
-          }`}
+          className={
+            squadreVisibili.length === 1
+              ? "flex justify-center pb-10"
+              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-10 items-start"
+          }
         >
           {squadreVisibili.map((squadra) => {
             const mancantiTotali = Math.max(0, squadra.slotTotali - squadra.giocatoriOccupati);
@@ -1312,16 +1321,16 @@ export default function DashboardLega() {
             return (
               <div
                 key={squadra.id}
-                className={`bg-slate-900 rounded-xl border shadow-xl flex flex-col overflow-hidden ${
+                className={`bg-slate-900 rounded-xl border shadow-xl flex flex-col ${
                   puoSvincolareQuestaSquadra
                     ? "border-rose-500/60"
                     : isMia
                     ? "border-amber-500/60"
                     : "border-slate-800"
-                } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "min-w-[235px] flex-1"}`}
+                } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "w-full"}`}
               >
-                <div className="bg-slate-800/90 p-2.5 border-b border-slate-700">
-                  <div className="flex items-center justify-between gap-1.5 mb-2">
+                <div className="bg-slate-800/95 p-3 border-b border-slate-700 rounded-t-xl">
+                  <div className="flex items-center justify-between gap-1.5 mb-2.5">
                     <div className="flex items-center gap-2 min-w-0">
                       <div className="relative shrink-0">
                         {safeLogoUrl && !brokenLogos[squadra.id] ? (
@@ -1378,16 +1387,16 @@ export default function DashboardLega() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1 text-center">
-                    <div className="bg-slate-950/80 py-1 px-1 rounded border border-slate-700/70">
+                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
                       <div className="text-[8px] uppercase text-slate-400 font-bold">Crediti</div>
                       <div className="text-xs font-black text-amber-400">{squadra.crediti}</div>
                     </div>
-                    <div className="bg-slate-950/80 py-1 px-1 rounded border border-slate-700/70">
+                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
                       <div className="text-[8px] uppercase text-slate-400 font-bold">Max Off.</div>
                       <div className="text-xs font-black text-emerald-400">{maxOfferta}</div>
                     </div>
-                    <div className="bg-slate-950/80 py-1 px-1 rounded border border-slate-700/70">
+                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
                       <div className="text-[8px] uppercase text-slate-400 font-bold">
                         {mancantiTotali === 0 ? "Completa" : `Mancano ${mancantiTotali}`}
                       </div>
@@ -1398,7 +1407,7 @@ export default function DashboardLega() {
                   </div>
                 </div>
 
-                <div className="p-1.5 space-y-2 flex-1 bg-slate-900">
+                <div className="p-2 space-y-2.5 bg-slate-900 rounded-b-xl">
                   {repartiConfig.map((rep) => {
                     const giocatoriPresi = squadra.rosa?.[rep.codice] || [];
                     const spesoReparto = giocatoriPresi.reduce(
@@ -1409,7 +1418,7 @@ export default function DashboardLega() {
                     return (
                       <div key={rep.codice} className="rounded-lg border border-slate-800 overflow-hidden">
                         <div
-                          className={`px-2 py-0.5 border-b text-[10px] font-black uppercase tracking-wider flex justify-between items-center ${rep.headerBg}`}
+                          className={`px-2.5 py-1 border-b text-[10px] font-black uppercase tracking-wider flex justify-between items-center ${rep.headerBg}`}
                         >
                           <span>
                             {rep.nome} ({giocatoriPresi.length}/{rep.max})
@@ -1437,15 +1446,15 @@ export default function DashboardLega() {
                             return (
                               <div
                                 key={slotIdx}
-                                className={`px-2 py-1 text-[11px] flex items-center justify-between gap-1 min-h-[26px] ${
+                                className={`px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-1 min-h-[28px] ${
                                   prenotatoAlBuio ? "bg-rose-950/40" : ""
                                 }`}
                               >
                                 {calciatore ? (
                                   <>
-                                    <div className="flex items-center gap-1 min-w-0">
+                                    <div className="flex items-center gap-1.5 min-w-0">
                                       <span
-                                        className={`px-1 h-4 rounded text-[8px] font-black flex items-center justify-center shrink-0 ${badgeStyle}`}
+                                        className={`px-1.5 h-4 rounded text-[8px] font-black flex items-center justify-center shrink-0 ${badgeStyle}`}
                                       >
                                         {ruoloCalciatore}
                                       </span>
@@ -1487,8 +1496,8 @@ export default function DashboardLega() {
                                   </>
                                 ) : (
                                   <>
-                                    <div className="flex items-center gap-1 text-slate-600">
-                                      <span className="w-3.5 text-[9px] font-mono text-right">{slotIdx + 1}.</span>
+                                    <div className="flex items-center gap-1.5 text-slate-600">
+                                      <span className="w-4 text-[9px] font-mono text-right">{slotIdx + 1}.</span>
                                       <span className="italic text-[10px]">---</span>
                                     </div>
                                     <span className="text-slate-700 font-mono text-[10px]">-</span>
@@ -1798,7 +1807,6 @@ export default function DashboardLega() {
                       </button>
                     </div>
 
-                    {/* Stepper cliccabile */}
                     <div className="grid grid-cols-3 border-b border-slate-800 text-[11px]">
                       {[
                         { s: 1, label: "1. Rose & Nome" },

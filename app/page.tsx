@@ -321,9 +321,23 @@ export default function HomePortale() {
         </div>
 
         <div className="max-w-md w-full bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 overflow-hidden relative z-10 mt-14 sm:mt-0">
-          <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 text-center">
-            <h1 className="text-3xl font-black text-white tracking-tight">⚽ FantaAsta Pro</h1>
-            <p className="text-blue-100 mt-1 text-sm">Gestisci la tua asta live e le rose della tua lega in cloud.</p>
+          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border-b border-amber-500/30 p-6 text-center space-y-2.5">
+            <img
+              src="/logo.jpeg"
+              alt="Fantaricccio FantaAsta Pro"
+              className="h-20 w-20 mx-auto rounded-full object-cover border-2 border-amber-400 shadow-lg shadow-amber-500/20"
+            />
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                Fantaricccio Official Tool
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                FantaAsta <span className="text-amber-400">Pro</span>
+              </h1>
+            </div>
+            <p className="text-slate-300 text-xs">
+              Gestisci la tua asta live, a buste chiuse e le rose della tua lega in cloud.
+            </p>
           </div>
 
           <div className="p-6 md:p-8">
@@ -432,12 +446,14 @@ export default function HomePortale() {
     <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
         
-        {/* HEADER UTENTE */}
+        {/* HEADER UTENTE CON NUOVO SCUDETTO */}
         <header className="bg-slate-800 rounded-xl p-4 border border-slate-700 shadow-lg flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center font-bold text-white">
-              {user.email?.charAt(0).toUpperCase()}
-            </div>
+            <img
+              src="/logo.jpeg"
+              alt="Fantaricccio FantaAsta Pro"
+              className="w-11 h-11 rounded-full object-cover border-2 border-amber-400/80 shrink-0 shadow"
+            />
             <div>
               <div className="font-bold text-white text-sm flex items-center gap-2 flex-wrap">
                 <span>Ciao, {user.displayName || user.email?.split("@")[0]}</span>
@@ -455,7 +471,9 @@ export default function HomePortale() {
                   </span>
                 )}
               </div>
-              <div className="text-xs text-slate-400">{user.email}</div>
+              <div className="text-xs text-slate-400">
+                <span className="text-amber-400 font-semibold">Fantaricccio FantaAsta Pro</span> • {user.email}
+              </div>
             </div>
           </div>
 

@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "FantaAsta Pro - Asta Live & Leghe Fantacalcio",
+    name: "Fantaricccio FantaAsta Pro",
     short_name: "FantaAsta Pro",
-    description: "Gestione professionale dell'asta live e delle rose per il tuo Fantacalcio.",
+    description: "Gestione professionale dell'asta live, buste chiuse e rose per il tuo Fantacalcio.",
     start_url: "/",
     display: "standalone",
     background_color: "#020617",
@@ -12,15 +12,14 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait-primary",
     icons: [
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
-        purpose: "any",
+        src: "/logo.jpeg",
+        sizes: "512x512",
+        type: "image/jpeg",
       },
       {
-        src: "/favicon.ico",
-        sizes: "64x64 32x32 24x24 16x16",
-        type: "image/x-icon",
+        src: "/logo.jpeg",
+        sizes: "192x192",
+        type: "image/jpeg",
       },
     ],
   };

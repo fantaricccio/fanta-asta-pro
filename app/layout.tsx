@@ -7,8 +7,12 @@ import AstaHelpCopilot from "../components/AstaHelpCopilot";
 import CookieBanner from "../components/CookieBanner";
 
 export const metadata: Metadata = {
-  title: "FantaAsta Pro - Gestione Asta & Leghe Fantacalcio",
-  description: "Piattaforma professionale per aste live, online e gestione rose Fantacalcio",
+  title: "Fantaricccio FantaAsta Pro | Gestione Asta & Leghe Fantacalcio",
+  description: "Piattaforma professionale Fantaricccio per aste live, online, buste chiuse e gestione rose Fantacalcio.",
+  icons: {
+    icon: "/logo.jpeg",
+    apple: "/logo.jpeg",
+  },
 };
 
 export default function RootLayout({
