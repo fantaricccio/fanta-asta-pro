@@ -1088,8 +1088,8 @@ export default function DashboardLega() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-2.5 md:p-4 pb-24 font-sans relative">
-      <div className="max-w-[1600px] mx-auto space-y-4">
+    <main className="min-h-screen bg-slate-950 text-slate-100 p-2 md:p-3 pb-24 font-sans relative">
+      <div className="w-full space-y-3">
         
         {/* HEADER CON NUOVO LOGO FANTARICCCIO FANTA-ASTA PRO */}
         <header className="flex flex-col xl:flex-row justify-between items-center bg-slate-900 p-3.5 rounded-xl border border-slate-800 shadow-lg gap-3">
@@ -1298,222 +1298,235 @@ export default function DashboardLega() {
           </div>
         )}
 
-        {/* TABELLONE ROSE RESPONSIVE (4 COLONNE SU DESKTOP, ZERO TAGLI IN BASSO) */}
-        <div
-          className={
-            squadreVisibili.length === 1
-              ? "flex justify-center pb-10"
-              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 pb-10 items-start"
-          }
-        >
-          {squadreVisibili.map((squadra) => {
-            const mancantiTotali = Math.max(0, squadra.slotTotali - squadra.giocatoriOccupati);
-            const maxOfferta = getOffertaMassima(squadra);
-            const isMia = Boolean(miaSquadra && miaSquadra.id === squadra.id);
-            const isOnline = onlineSquadreIds.includes(Number(squadra.id));
-            const puoModificareQuestaSquadra = isAdminLega || isMia;
-            const puoSvincolareQuestaSquadra =
-              (modalitaSvincoliAdmin && isAdminLega) ||
-              (finestraPartecipantiAperta && isMia) ||
-              (finestraBuioAperta && isMia);
-            const safeLogoUrl = sanitizeImageUrl(squadra.logo);
+        {/* TABELLONE ROSE PROIEZIONE: TUTTE LE SQUADRE AFFIANCATE SU PC + SCORRIMENTO VERTICALE COMPLETO */}
+        <div className="w-full overflow-x-auto pb-16">
+          <div
+            className={
+              squadreVisibili.length === 1
+                ? "flex justify-center"
+                : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-[repeat(var(--num-squadre),minmax(135px,1fr))] gap-2 items-start w-full"
+            }
+            style={{ "--num-squadre": squadreVisibili.length } as React.CSSProperties}
+          >
+            {squadreVisibili.map((squadra) => {
+              const mancantiTotali = Math.max(0, squadra.slotTotali - squadra.giocatoriOccupati);
+              const maxOfferta = getOffertaMassima(squadra);
+              const isMia = Boolean(miaSquadra && miaSquadra.id === squadra.id);
+              const isOnline = onlineSquadreIds.includes(Number(squadra.id));
+              const puoModificareQuestaSquadra = isAdminLega || isMia;
+              const puoSvincolareQuestaSquadra =
+                (modalitaSvincoliAdmin && isAdminLega) ||
+                (finestraPartecipantiAperta && isMia) ||
+                (finestraBuioAperta && isMia);
+              const safeLogoUrl = sanitizeImageUrl(squadra.logo);
+              const isLegaNumerosa = squadreVisibili.length >= 10;
 
-            return (
-              <div
-                key={squadra.id}
-                className={`bg-slate-900 rounded-xl border shadow-xl flex flex-col ${
-                  puoSvincolareQuestaSquadra
-                    ? "border-rose-500/60"
-                    : isMia
-                    ? "border-amber-500/60"
-                    : "border-slate-800"
-                } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "w-full"}`}
-              >
-                <div className="bg-slate-800/95 p-3 border-b border-slate-700 rounded-t-xl">
-                  <div className="flex items-center justify-between gap-1.5 mb-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="relative shrink-0">
-                        {safeLogoUrl && !brokenLogos[squadra.id] ? (
-                          <img
-                            src={safeLogoUrl}
-                            alt={squadra.nome}
-                            onError={() => setBrokenLogos((prev) => ({ ...prev, [squadra.id]: true }))}
-                            className="w-8 h-8 rounded-full object-cover border border-slate-600 bg-white"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center border border-slate-600 text-xs font-black text-slate-300">
-                            {squadra.nome?.charAt(0)?.toUpperCase() || "S"}
-                          </div>
-                        )}
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-slate-800 ${
-                            isOnline
-                              ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse"
-                              : !squadra.emailProprietario
-                              ? "bg-slate-500"
-                              : squadra.ultimoAccesso || squadra.statoInvito === "attivo"
-                              ? "bg-sky-400"
-                              : "bg-amber-400"
-                          }`}
-                        ></span>
-                      </div>
-
-                      <div className="min-w-0">
-                        <h2 className="text-xs md:text-sm font-black text-white truncate leading-tight" title={squadra.nome}>
-                          {squadra.nome}
-                        </h2>
-                        <p className="text-[10px] text-slate-400 truncate">
-                          {isOnline ? (
-                            <span className="text-emerald-400 font-bold">● Online</span>
-                          ) : !squadra.emailProprietario ? (
-                            <span className="text-slate-500">Slot Libero</span>
-                          ) : squadra.ultimoAccesso || squadra.statoInvito === "attivo" ? (
-                            <span className="text-sky-400 font-semibold">✓ Registrato</span>
+              return (
+                <div
+                  key={squadra.id}
+                  className={`bg-slate-900 rounded-xl border shadow-xl flex flex-col min-w-0 ${
+                    puoSvincolareQuestaSquadra
+                      ? "border-rose-500/60"
+                      : isMia
+                      ? "border-amber-500/60"
+                      : "border-slate-800"
+                  } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "w-full"}`}
+                >
+                  {/* Intestazione Squadra fissa in alto anche mentre scorri giù fino agli attaccanti */}
+                  <div className="sticky top-0 z-20 bg-slate-800/95 backdrop-blur p-2 border-b border-slate-700 rounded-t-xl">
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="relative shrink-0">
+                          {safeLogoUrl && !brokenLogos[squadra.id] ? (
+                            <img
+                              src={safeLogoUrl}
+                              alt={squadra.nome}
+                              onError={() => setBrokenLogos((prev) => ({ ...prev, [squadra.id]: true }))}
+                              className="w-7 h-7 rounded-full object-cover border border-slate-600 bg-white"
+                            />
                           ) : (
-                            <span className="text-amber-400 font-semibold">✉ Invitato</span>
+                            <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center border border-slate-600 text-[11px] font-black text-slate-300">
+                              {squadra.nome?.charAt(0)?.toUpperCase() || "S"}
+                            </div>
                           )}
-                          {squadra.allenatore ? ` • ${squadra.allenatore}` : ""}
-                        </p>
+                          <span
+                            className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-slate-800 ${
+                              isOnline
+                                ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)] animate-pulse"
+                                : !squadra.emailProprietario
+                                ? "bg-slate-500"
+                                : squadra.ultimoAccesso || squadra.statoInvito === "attivo"
+                                ? "bg-sky-400"
+                                : "bg-amber-400"
+                            }`}
+                          ></span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <h2
+                            className={`font-black text-white truncate leading-tight ${
+                              isLegaNumerosa ? "text-xs" : "text-xs md:text-sm"
+                            }`}
+                            title={squadra.nome}
+                          >
+                            {squadra.nome}
+                          </h2>
+                          <p className="text-[9px] text-slate-400 truncate">
+                            {isOnline ? (
+                              <span className="text-emerald-400 font-bold">● Online</span>
+                            ) : !squadra.emailProprietario ? (
+                              <span className="text-slate-500">Libero</span>
+                            ) : squadra.ultimoAccesso || squadra.statoInvito === "attivo" ? (
+                              <span className="text-sky-400 font-semibold">✓ OK</span>
+                            ) : (
+                              <span className="text-amber-400 font-semibold">✉ Invitato</span>
+                            )}
+                            {squadra.allenatore ? ` • ${squadra.allenatore}` : ""}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    {puoModificareQuestaSquadra && (
-                      <button
-                        onClick={() => apriModalEdit(squadra)}
-                        className="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white px-2 py-1 rounded-md border border-slate-600 text-[10px] font-bold transition shrink-0"
-                      >
-                        Modifica
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5 text-center">
-                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
-                      <div className="text-[8px] uppercase text-slate-400 font-bold">Crediti</div>
-                      <div className="text-xs font-black text-amber-400">{squadra.crediti}</div>
-                    </div>
-                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
-                      <div className="text-[8px] uppercase text-slate-400 font-bold">Max Off.</div>
-                      <div className="text-xs font-black text-emerald-400">{maxOfferta}</div>
-                    </div>
-                    <div className="bg-slate-950/80 py-1.5 px-1 rounded border border-slate-700/70">
-                      <div className="text-[8px] uppercase text-slate-400 font-bold">
-                        {mancantiTotali === 0 ? "Completa" : `Mancano ${mancantiTotali}`}
-                      </div>
-                      <div className="text-xs font-black text-white">
-                        {squadra.giocatoriOccupati}/{squadra.slotTotali}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="p-2 space-y-2.5 bg-slate-900 rounded-b-xl">
-                  {repartiConfig.map((rep) => {
-                    const giocatoriPresi = squadra.rosa?.[rep.codice] || [];
-                    const spesoReparto = giocatoriPresi.reduce(
-                      (acc: number, g: any) => acc + Math.max(0, Number(g.prezzoPagato || 0)),
-                      0
-                    );
-
-                    return (
-                      <div key={rep.codice} className="rounded-lg border border-slate-800 overflow-hidden">
-                        <div
-                          className={`px-2.5 py-1 border-b text-[10px] font-black uppercase tracking-wider flex justify-between items-center ${rep.headerBg}`}
+                      {puoModificareQuestaSquadra && (
+                        <button
+                          onClick={() => apriModalEdit(squadra)}
+                          className="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white px-1.5 py-0.5 rounded border border-slate-600 text-[9px] font-bold transition shrink-0"
+                          title="Modifica squadra"
                         >
-                          <span>
-                            {rep.nome} ({giocatoriPresi.length}/{rep.max})
-                          </span>
-                          {spesoReparto > 0 && (
-                            <span className="text-[9px] font-mono font-bold">Speso: {spesoReparto}</span>
-                          )}
+                          ✏️
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1 text-center">
+                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[7px] uppercase text-slate-400 font-bold">Crediti</div>
+                        <div className="text-[11px] font-black text-amber-400">{squadra.crediti}</div>
+                      </div>
+                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[7px] uppercase text-slate-400 font-bold">Max</div>
+                        <div className="text-[11px] font-black text-emerald-400">{maxOfferta}</div>
+                      </div>
+                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[7px] uppercase text-slate-400 font-bold">
+                          {mancantiTotali === 0 ? "OK" : `-${mancantiTotali}`}
                         </div>
-
-                        <div className="divide-y divide-slate-800/70 bg-slate-950/40">
-                          {Array.from({ length: rep.max }).map((_, slotIdx) => {
-                            const calciatore = giocatoriPresi[slotIdx];
-                            const ruoloCalciatore = calciatore?.ruolo || rep.codice;
-                            const badgeStyle = calciatore
-                              ? getBadgeColorCalciatore(ruoloCalciatore, rep.badgeBg)
-                              : rep.badgeBg;
-
-                            const prenotatoAlBuio = Boolean(
-                              isMia &&
-                                finestraBuioAperta &&
-                                calciatore &&
-                                mieiSvincoliBuio.some((s: any) => String(s.calciatoreId) === String(calciatore.id))
-                            );
-
-                            return (
-                              <div
-                                key={slotIdx}
-                                className={`px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-1 min-h-[28px] ${
-                                  prenotatoAlBuio ? "bg-rose-950/40" : ""
-                                }`}
-                              >
-                                {calciatore ? (
-                                  <>
-                                    <div className="flex items-center gap-1.5 min-w-0">
-                                      <span
-                                        className={`px-1.5 h-4 rounded text-[8px] font-black flex items-center justify-center shrink-0 ${badgeStyle}`}
-                                      >
-                                        {ruoloCalciatore}
-                                      </span>
-                                      <span
-                                        className={`font-bold truncate ${
-                                          prenotatoAlBuio ? "line-through text-rose-300" : "text-white"
-                                        }`}
-                                        title={calciatore.nome}
-                                      >
-                                        {calciatore.nome}
-                                      </span>
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <span className="font-mono font-black text-amber-400 text-[11px]">
-                                        {calciatore.prezzoPagato}
-                                      </span>
-
-                                      {puoSvincolareQuestaSquadra && (
-                                        prenotatoAlBuio ? (
-                                          <button
-                                            type="button"
-                                            onClick={() => annullaSvincoloAlBuio(String(calciatore.id))}
-                                            className="bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded text-[9px] font-black uppercase"
-                                          >
-                                            Annulla
-                                          </button>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            onClick={() => apriConfermaSvincolo(squadra, calciatore, rep.codice)}
-                                            className="bg-rose-600 hover:bg-rose-500 text-white px-1.5 py-0.5 rounded text-[9px] font-black uppercase transition"
-                                          >
-                                            {finestraBuioAperta ? "🔒 Taglia" : "Taglia"}
-                                          </button>
-                                        )
-                                      )}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    <div className="flex items-center gap-1.5 text-slate-600">
-                                      <span className="w-4 text-[9px] font-mono text-right">{slotIdx + 1}.</span>
-                                      <span className="italic text-[10px]">---</span>
-                                    </div>
-                                    <span className="text-slate-700 font-mono text-[10px]">-</span>
-                                  </>
-                                )}
-                              </div>
-                            );
-                          })}
+                        <div className="text-[11px] font-black text-white">
+                          {squadra.giocatoriOccupati}/{squadra.slotTotali}
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  </div>
+
+                  {/* Elenco Reparti Completo fino all'ultimo Attaccante */}
+                  <div className="p-1.5 space-y-2 bg-slate-900 rounded-b-xl">
+                    {repartiConfig.map((rep) => {
+                      const giocatoriPresi = squadra.rosa?.[rep.codice] || [];
+                      const spesoReparto = giocatoriPresi.reduce(
+                        (acc: number, g: any) => acc + Math.max(0, Number(g.prezzoPagato || 0)),
+                        0
+                      );
+
+                      return (
+                        <div key={rep.codice} className="rounded-lg border border-slate-800 overflow-hidden">
+                          <div
+                            className={`px-1.5 py-0.5 border-b text-[9px] font-black uppercase tracking-tight flex justify-between items-center ${rep.headerBg}`}
+                          >
+                            <span className="truncate">
+                              {isLegaNumerosa ? rep.codice : rep.nome} ({giocatoriPresi.length}/{rep.max})
+                            </span>
+                            {spesoReparto > 0 && (
+                              <span className="text-[8px] font-mono font-bold shrink-0 ml-1">{spesoReparto}</span>
+                            )}
+                          </div>
+
+                          <div className="divide-y divide-slate-800/70 bg-slate-950/40">
+                            {Array.from({ length: rep.max }).map((_, slotIdx) => {
+                              const calciatore = giocatoriPresi[slotIdx];
+                              const ruoloCalciatore = calciatore?.ruolo || rep.codice;
+                              const badgeStyle = calciatore
+                                ? getBadgeColorCalciatore(ruoloCalciatore, rep.badgeBg)
+                                : rep.badgeBg;
+
+                              const prenotatoAlBuio = Boolean(
+                                isMia &&
+                                  finestraBuioAperta &&
+                                  calciatore &&
+                                  mieiSvincoliBuio.some((s: any) => String(s.calciatoreId) === String(calciatore.id))
+                              );
+
+                              return (
+                                <div
+                                  key={slotIdx}
+                                  className={`px-1.5 py-1 text-[10px] flex items-center justify-between gap-1 min-h-[24px] ${
+                                    prenotatoAlBuio ? "bg-rose-950/40" : ""
+                                  }`}
+                                >
+                                  {calciatore ? (
+                                    <>
+                                      <div className="flex items-center gap-1 min-w-0">
+                                        <span
+                                          className={`px-1 h-3.5 rounded text-[8px] font-black flex items-center justify-center shrink-0 ${badgeStyle}`}
+                                        >
+                                          {ruoloCalciatore}
+                                        </span>
+                                        <span
+                                          className={`font-bold truncate ${
+                                            prenotatoAlBuio ? "line-through text-rose-300" : "text-white"
+                                          }`}
+                                          title={`${calciatore.nome} (${calciatore.prezzoPagato} cr)`}
+                                        >
+                                          {calciatore.nome}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <span className="font-mono font-black text-amber-400 text-[10px]">
+                                          {calciatore.prezzoPagato}
+                                        </span>
+
+                                        {puoSvincolareQuestaSquadra && (
+                                          prenotatoAlBuio ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => annullaSvincoloAlBuio(String(calciatore.id))}
+                                              className="bg-amber-500 text-slate-950 px-1 py-0.5 rounded text-[8px] font-black uppercase"
+                                            >
+                                              ✕
+                                            </button>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              onClick={() => apriConfermaSvincolo(squadra, calciatore, rep.codice)}
+                                              className="bg-rose-600 hover:bg-rose-500 text-white px-1 py-0.5 rounded text-[8px] font-black uppercase transition"
+                                              title="Svincola giocatore"
+                                            >
+                                              {finestraBuioAperta ? "🔒" : "Taglia"}
+                                            </button>
+                                          )
+                                        )}
+                                      </div>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="flex items-center gap-1 text-slate-600 min-w-0">
+                                        <span className="w-3 text-[8px] font-mono text-right">{slotIdx + 1}.</span>
+                                        <span className="italic text-[9px] truncate">---</span>
+                                      </div>
+                                      <span className="text-slate-700 font-mono text-[9px]">-</span>
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
 
