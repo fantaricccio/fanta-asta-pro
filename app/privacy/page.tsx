@@ -6,7 +6,7 @@ export default function PrivacyPolicyPage() {
       <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 md:p-10 shadow-2xl space-y-6">
         <div className="flex justify-between items-center border-b border-slate-800 pb-4">
           <h1 className="text-2xl md:text-3xl font-black text-white">
-            Privacy, Cookie & Termini di Utilizzo
+            Privacy, Cookie &amp; Termini di Utilizzo
           </h1>
           <Link
             href="/"
@@ -17,8 +17,10 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <p className="text-xs text-slate-400">
-          Ultimo aggiornamento: Versione 1.0 • Titolare del trattamento: <strong>Fantaricccio / FantaAsta Pro</strong> (Email di contatto:{" "}
-          <span className="text-amber-400">fantaricccio@gmail.com</span>)
+          Ultimo aggiornamento: Versione 1.0 • Titolare del trattamento:{" "}
+          <strong>Fantaricccio / Fantaricccio FantaAsta Pro</strong> (Domini: <strong>fantaricccio.it</strong> e{" "}
+          <strong>asta.fantaricccio.it</strong> • Email di contatto:{" "}
+          <span className="text-amber-400">info@fantaricccio.it</span>)
         </p>
 
         <section className="space-y-2 text-sm leading-relaxed text-slate-300">
@@ -26,7 +28,7 @@ export default function PrivacyPolicyPage() {
             1. Dati Raccolti e Finalità
           </h2>
           <p>
-            L&apos;applicazione <strong>FantaAsta Pro</strong> raccoglie esclusivamente i dati strettamente necessari all&apos;erogazione del servizio di gestione aste e leghe fantacalcistiche:
+            L&apos;applicazione <strong>Fantaricccio FantaAsta Pro</strong> raccoglie esclusivamente i dati strettamente necessari all&apos;erogazione del servizio di gestione aste e leghe fantacalcistiche:
           </p>
           <ul className="list-disc pl-5 space-y-1 text-slate-400">
             <li>Nome, nickname o denominazione della squadra di fantacalcio;</li>
@@ -49,7 +51,7 @@ export default function PrivacyPolicyPage() {
             3. Cookie e Strumenti Tecnici
           </h2>
           <p>
-            Questa applicazione utilizza esclusivamente cookie tecnici e memoria locale del browser (<code>localStorage</code>) indispensabili per mantenere attiva la sessione dell&apos;utente, salvare l&apos;ID della lega attiva e le preferenze grafiche. Non vengono utilizzati cookie di profilazione pubblicitaria di terze parti.
+            Questa applicazione utilizza esclusivamente cookie tecnici e memoria locale del browser (<code>localStorage</code>) indispensabili per mantenere attiva la sessione dell&apos;utente, salvare l&apos;ID della lega attiva, la lingua selezionata e le preferenze grafiche. Non vengono utilizzati cookie di profilazione pubblicitaria di terze parti.
           </p>
         </section>
 
@@ -59,7 +61,7 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             In conformità al Regolamento UE 2016/679 (GDPR), l&apos;utente può richiedere in qualsiasi momento l&apos;accesso, la rettifica, la portabilità o la cancellazione definitiva dei propri dati scrivendo a{" "}
-            <strong className="text-amber-400">fantaricccio@gmail.com</strong>.
+            <strong className="text-amber-400">info@fantaricccio.it</strong>.
           </p>
         </section>
       </div>

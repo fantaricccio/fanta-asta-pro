@@ -5,8 +5,8 @@ import { ref, push, set } from "firebase/database";
 import { db, auth } from "../lib/firebase";
 import { sanitizeText } from "../lib/security";
 
-const SUPPORT_EMAIL = "fantaricccio@gmail.com";
-const SUPPORT_WHATSAPP_NUMBER = ""; // Inserisci qui il tuo numero con prefisso es. "393331234567" se vuoi link diretto al tuo numero
+const SUPPORT_EMAIL = "info@fantaricccio.it";
+const SUPPORT_WHATSAPP_NUMBER = "393288753800";
 
 export default function SupportModal({ nomeLega = "" }: { nomeLega?: string }) {
   const [open, setOpen] = useState(false);
@@ -46,7 +46,7 @@ export default function SupportModal({ nomeLega = "" }: { nomeLega?: string }) {
   };
 
   const apriEmailSupporto = () => {
-    const subject = `[Supporto FantaAsta Pro] ${categoria} - ${nomeLega || userEmail}`;
+    const subject = `[Supporto Fantaricccio FantaAsta Pro] ${categoria} - ${nomeLega || userEmail}`;
     const body = `Utente: ${userEmail}\nLega: ${nomeLega || "-"}\nCategoria: ${categoria}\n\nDescrizione:\n${messaggio}`;
     window.open(
       `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
@@ -55,7 +55,7 @@ export default function SupportModal({ nomeLega = "" }: { nomeLega?: string }) {
   };
 
   const apriWhatsAppSupporto = () => {
-    const testo = `Ciao Supporto FantaAsta Pro! (${userEmail}${nomeLega ? ` - Lega: ${nomeLega}` : ""})\nCategoria: ${categoria}\n${messaggio}`;
+    const testo = `Ciao Supporto Fantaricccio FantaAsta Pro! (${userEmail}${nomeLega ? ` - Lega: ${nomeLega}` : ""})\nCategoria: ${categoria}\n${messaggio}`;
     const base = SUPPORT_WHATSAPP_NUMBER ? `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}` : `https://wa.me/`;
     window.open(`${base}?text=${encodeURIComponent(testo)}`, "_blank");
   };
@@ -81,7 +81,7 @@ export default function SupportModal({ nomeLega = "" }: { nomeLega?: string }) {
             className="bg-slate-800 rounded-2xl shadow-2xl border border-slate-600 w-full max-w-md overflow-hidden"
           >
             <div className="bg-gradient-to-r from-sky-600 to-blue-700 p-4 flex justify-between items-center">
-              <h3 className="text-lg font-black text-white">Centro Supporto & Segnalazioni</h3>
+              <h3 className="text-lg font-black text-white">Centro Supporto &amp; Segnalazioni</h3>
               <button
                 type="button"
                 onClick={() => setOpen(false)}

@@ -36,6 +36,7 @@ export default function PaginaInvitoLega() {
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
+    auth.languageCode = "it";
     if (typeof window !== "undefined") {
       const parts = window.location.pathname.split("/").filter(Boolean);
       const idEstratto = parts[parts.length - 1] || "";
@@ -94,6 +95,7 @@ export default function PaginaInvitoLega() {
   const handleGoogleLogin = async () => {
     setAuthMessaggio("");
     try {
+      googleProvider.setCustomParameters({ prompt: "select_account" });
       await signInWithPopup(auth, googleProvider);
     } catch {
       setAuthMessaggio("❌ Accesso con Google non riuscito.");
@@ -126,6 +128,7 @@ export default function PaginaInvitoLega() {
       return;
     }
     try {
+      auth.languageCode = "it";
       await sendPasswordResetEmail(auth, email);
       setAuthMessaggio("✅ Email per reimpostare la password inviata!");
     } catch {
@@ -210,7 +213,7 @@ export default function PaginaInvitoLega() {
             <div className="text-xs font-black uppercase tracking-widest text-emerald-100 mb-1 mt-4">
               Invito nella Lega
             </div>
-            <h1 className="text-2xl font-black text-white">{lega?.nomeLega || "FantaAsta Pro"}</h1>
+            <h1 className="text-2xl font-black text-white">{lega?.nomeLega || "Fantaricccio FantaAsta Pro"}</h1>
           </div>
 
           <div className="p-6 space-y-5">
@@ -219,7 +222,7 @@ export default function PaginaInvitoLega() {
               onClick={handleGoogleLogin}
               className="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-3.5 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-3"
             >
-              Continua con Google
+              Continua con Google (scegli account)
             </button>
 
             <form onSubmit={handleEmailAuth} className="space-y-3">

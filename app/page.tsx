@@ -14,6 +14,7 @@ import {
 } from "firebase/auth";
 import { db, auth, googleProvider } from "../lib/firebase";
 import { sanitizeText } from "../lib/security";
+import { LANGUAGES, SupportedLang, useLanguage } from "../lib/LanguageContext";
 import ThemeToggle from "../components/ThemeToggle";
 import SupportModal from "../components/SupportModal";
 import InstallAppButton from "../components/InstallAppButton";
@@ -21,6 +22,7 @@ import InstallAppButton from "../components/InstallAppButton";
 const SUPER_ADMIN_EMAIL = "fantaricccio@gmail.com";
 
 export default function HomePortale() {
+  const { lang, setLang, t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isRegistering, setIsRegistering] = useState(false);
@@ -32,7 +34,6 @@ export default function HomePortale() {
   const [mieLeghe, setMieLeghe] = useState<any[]>([]);
   const [miaLicenza, setMiaLicenza] = useState<any>(null);
 
-  // Stato Wizard Creazione Lega (4 step guidati, sempre modificabili)
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4>(1);
   const [formData, setFormData] = useState({
     nomeLega: "",
@@ -129,7 +130,9 @@ export default function HomePortale() {
     };
   }, [user]);
 
-  const isSuperAdmin = user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+  const isSuperAdmin =
+    user?.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
+    user?.email?.toLowerCase() === "info@fantaricccio.it";
   const legheCreateDaMe = mieLeghe.filter((l) => l.isFondatore).length;
   const maxLegheConsentite = isSuperAdmin ? 999 : miaLicenza?.attiva ? Number(miaLicenza.maxLeghe || 1) : 0;
   const puoCreareNuovaLega = isSuperAdmin || (Boolean(miaLicenza?.attiva) && legheCreateDaMe < maxLegheConsentite);
@@ -150,6 +153,8 @@ export default function HomePortale() {
   const handleGoogleLogin = async () => {
     setAuthMessaggio("");
     try {
+      // Mostra sempre la finestra di selezione account Google
+      googleProvider.setCustomParameters({ prompt: "select_account" });
       const res = await signInWithPopup(auth, googleProvider);
       if (res.user) {
         await registraConsensoGdpr(res.user.uid, res.user.email);
@@ -192,6 +197,7 @@ export default function HomePortale() {
       return;
     }
     try {
+      auth.languageCode = lang;
       await sendPasswordResetEmail(auth, email);
       setAuthMessaggio("✅ Email per reimpostare la password inviata!");
     } catch {
@@ -300,7 +306,7 @@ export default function HomePortale() {
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-900 text-amber-400 flex flex-col items-center justify-center font-sans">
-        <h2 className="font-bold tracking-widest uppercase">Caricamento Piattaforma...</h2>
+        <h2 className="font-bold tracking-widest uppercase">{t("loading_platform")}</h2>
       </div>
     );
   }
@@ -308,12 +314,24 @@ export default function HomePortale() {
   if (!user) {
     return (
       <main className="min-h-screen bg-slate-900 text-slate-100 flex flex-col items-center justify-center p-4 font-sans relative overflow-hidden">
-        <div className="absolute top-4 right-4 z-20 flex flex-wrap justify-end gap-2">
+        <div className="absolute top-4 right-4 z-20 flex flex-wrap justify-end items-center gap-2">
+          <select
+            value={lang}
+            onChange={(e) => setLang(e.target.value as SupportedLang)}
+            aria-label="Language"
+            className="bg-slate-800 border border-slate-600 text-slate-100 text-xs font-bold rounded-lg px-2.5 py-2 cursor-pointer"
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.flag} {l.code.toUpperCase()}
+              </option>
+            ))}
+          </select>
           <Link
             href="/demo"
             className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase text-xs px-3.5 py-2 rounded-lg shadow transition"
           >
-            🎮 Prova Demo (1 Click)
+            {t("try_demo")}
           </Link>
           <InstallAppButton />
           <SupportModal />
@@ -332,12 +350,10 @@ export default function HomePortale() {
                 Fantaricccio Official Tool
               </div>
               <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                FantaAsta <span className="text-amber-400">Pro</span>
+                Fantaricccio <span className="text-amber-400">FantaAsta Pro</span>
               </h1>
             </div>
-            <p className="text-slate-300 text-xs">
-              Gestisci la tua asta live, a buste chiuse e le rose della tua lega in cloud.
-            </p>
+            <p className="text-slate-300 text-xs">{t("subtitle_login")}</p>
           </div>
 
           <div className="p-6 md:p-8">
@@ -346,19 +362,19 @@ export default function HomePortale() {
               onClick={handleGoogleLogin}
               className="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold py-3.5 px-4 rounded-xl shadow-md transition flex items-center justify-center gap-3 mb-2 border border-slate-300"
             >
-              Continua con Google
+              {t("google_btn")}
             </button>
             <p className="text-[11px] text-center text-slate-400 mb-5">
-              Proseguendo con Google accetti la nostra{" "}
+              {t("google_privacy_prefix")}{" "}
               <Link href="/privacy" className="text-amber-400 underline">
-                Informativa Privacy &amp; Cookie
+                {t("privacy_link")}
               </Link>
               .
             </p>
 
             <form onSubmit={handleEmailAuth} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Email</label>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">{t("email_label")}</label>
                 <input
                   type="email"
                   required
@@ -370,7 +386,7 @@ export default function HomePortale() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Password</label>
+                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">{t("password_label")}</label>
                 <input
                   type="password"
                   required
@@ -391,11 +407,11 @@ export default function HomePortale() {
                     className="mt-0.5 rounded border-slate-600"
                   />
                   <span>
-                    Ho letto e accetto l&apos;
+                    {t("accept_terms_prefix")}{" "}
                     <Link href="/privacy" target="_blank" className="text-amber-400 underline font-bold">
-                      Informativa sulla Privacy e i Termini di Utilizzo
+                      {t("accept_terms_link")}
                     </Link>{" "}
-                    (obbligatorio) *
+                    {t("accept_terms_suffix")}
                   </span>
                 </label>
               )}
@@ -410,7 +426,7 @@ export default function HomePortale() {
                 type="submit"
                 className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition uppercase tracking-wider text-sm"
               >
-                {isRegistering ? "Crea Account Gratuito" : "Accedi"}
+                {isRegistering ? t("create_account_btn") : t("login_btn")}
               </button>
             </form>
 
@@ -423,18 +439,29 @@ export default function HomePortale() {
                 }}
                 className="hover:text-amber-400 font-semibold transition"
               >
-                {isRegistering ? "Hai già un account? Accedi qui" : "Non hai un account? Registrati ora"}
+                {isRegistering ? t("switch_to_login") : t("switch_to_register")}
               </button>
 
               {!isRegistering && (
                 <button type="button" onClick={handleResetPassword} className="text-slate-500 hover:text-slate-300 underline">
-                  Password dimenticata?
+                  {t("forgot_pwd")}
                 </button>
               )}
 
-              <Link href="/privacy" className="text-slate-500 hover:text-amber-400 underline pt-1">
-                Privacy &amp; Cookie Policy
-              </Link>
+              <div className="flex items-center gap-3 pt-1">
+                <a
+                  href="https://fantaricccio.it"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-400 hover:underline"
+                >
+                  {t("portal_link")}
+                </a>
+                <span>•</span>
+                <Link href="/privacy" className="text-slate-500 hover:text-amber-400 underline">
+                  Privacy &amp; Cookie
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -445,8 +472,7 @@ export default function HomePortale() {
   return (
     <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8 font-sans">
       <div className="max-w-4xl mx-auto space-y-6">
-        
-        {/* HEADER UTENTE CON NUOVO SCUDETTO */}
+        {/* HEADER UTENTE */}
         <header className="bg-slate-800 rounded-xl p-4 border border-slate-700 shadow-lg flex flex-col sm:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
             <img
@@ -456,18 +482,20 @@ export default function HomePortale() {
             />
             <div>
               <div className="font-bold text-white text-sm flex items-center gap-2 flex-wrap">
-                <span>Ciao, {user.displayName || user.email?.split("@")[0]}</span>
+                <span>
+                  {t("hello")}, {user.displayName || user.email?.split("@")[0]}
+                </span>
                 {isSuperAdmin ? (
                   <span className="bg-red-500/20 text-red-300 border border-red-500/40 px-2 py-0.5 rounded-full text-[10px] font-black uppercase">
-                    Super Admin
+                    {t("super_admin")}
                   </span>
                 ) : miaLicenza?.attiva ? (
                   <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded-full text-[10px] font-black uppercase">
-                    Licenza Admin ({legheCreateDaMe}/{maxLegheConsentite} leghe)
+                    {t("admin_license")} ({legheCreateDaMe}/{maxLegheConsentite} {t("leagues_unit")})
                   </span>
                 ) : (
                   <span className="bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase">
-                    Account Partecipante
+                    {t("participant_account")}
                   </span>
                 )}
               </div>
@@ -478,6 +506,18 @@ export default function HomePortale() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={lang}
+              onChange={(e) => setLang(e.target.value as SupportedLang)}
+              aria-label="Language"
+              className="bg-slate-900 border border-slate-600 text-slate-100 text-xs font-bold rounded-lg px-2 py-2 cursor-pointer"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.flag} {l.code.toUpperCase()}
+                </option>
+              ))}
+            </select>
             <InstallAppButton />
             <SupportModal />
             <ThemeToggle />
@@ -485,7 +525,7 @@ export default function HomePortale() {
               onClick={() => signOut(auth)}
               className="bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition"
             >
-              Esci
+              {t("logout")}
             </button>
           </div>
         </header>
@@ -493,12 +533,10 @@ export default function HomePortale() {
         {/* LE TUE LEGHE */}
         <section className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 p-6">
           <h2 className="text-lg font-bold text-amber-400 uppercase tracking-wider mb-4">
-            Le Tue Leghe ({mieLeghe.length})
+            {t("your_leagues")} ({mieLeghe.length})
           </h2>
           {mieLeghe.length === 0 ? (
-            <p className="text-sm text-slate-400">
-              Non risulti ancora iscritto a nessuna lega. Se sei stato invitato, apri il link di invito ricevuto dal tuo Admin!
-            </p>
+            <p className="text-sm text-slate-400">{t("no_leagues")}</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {mieLeghe.map((lega) => (
@@ -522,14 +560,14 @@ export default function HomePortale() {
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1">
-                      {lega.partecipanti} Squadre • Budget {lega.budget} • {lega.modalita?.toUpperCase()}
+                      {lega.partecipanti} {t("teams_label")} • {t("budget_label")} {lega.budget} • {lega.modalita?.toUpperCase()}
                     </p>
                   </div>
                   <button
                     onClick={() => apriLegaEsistente(lega.id)}
                     className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider shadow transition shrink-0"
                   >
-                    Apri →
+                    {t("open_btn")}
                   </button>
                 </div>
               ))}
@@ -543,10 +581,10 @@ export default function HomePortale() {
             <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-6 flex flex-col sm:flex-row justify-between items-center gap-3">
               <div>
                 <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">
-                  🧙‍♂️ Wizard Configurazione Asta Iniziale
+                  {t("wizard_title")}
                 </h1>
                 <p className="text-blue-100 mt-0.5 text-xs font-medium">
-                  Slot licenza disponibili: {maxLegheConsentite - legheCreateDaMe} su {maxLegheConsentite} • Potrai cambiare ogni regola anche dopo!
+                  {t("wizard_slots")}: {maxLegheConsentite - legheCreateDaMe} / {maxLegheConsentite} • {t("wizard_change_later")}
                 </p>
               </div>
               <button
@@ -554,17 +592,16 @@ export default function HomePortale() {
                 onClick={resetWizardIniziale}
                 className="bg-black/25 hover:bg-black/40 text-white text-xs font-bold px-3 py-2 rounded-lg transition shrink-0"
               >
-                🔄 Ricomincia Wizard
+                {t("wizard_restart")}
               </button>
             </div>
 
-            {/* Barra Step Cliccabile (puoi saltare o tornare a qualsiasi step) */}
             <div className="grid grid-cols-4 bg-slate-900 border-b border-slate-700 text-xs">
               {[
-                { step: 1, label: "1. Lega & Formato" },
-                { step: 2, label: "2. Budget & Rose" },
-                { step: 3, label: "3. Regole Sala Asta" },
-                { step: 4, label: "4. Riepilogo & Via" },
+                { step: 1, label: t("step_1") },
+                { step: 2, label: t("step_2") },
+                { step: 3, label: t("step_3") },
+                { step: 4, label: t("step_4") },
               ].map((s) => (
                 <button
                   key={s.step}
@@ -582,12 +619,11 @@ export default function HomePortale() {
             </div>
 
             <form onSubmit={handleSalvaNuovaLega} className="p-6 md:p-8 space-y-6">
-              {/* STEP 1: IDENTITÀ & FORMATO */}
               {wizardStep === 1 && (
                 <div className="space-y-5">
                   <div>
                     <label className="block text-xs font-black uppercase text-amber-400 mb-1.5">
-                      Nome della tua Lega *
+                      {t("league_name_label")}
                     </label>
                     <input
                       type="text"
@@ -603,7 +639,7 @@ export default function HomePortale() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-black uppercase text-slate-300 mb-1.5">
-                        Modalità di Gioco
+                        {t("game_mode_label")}
                       </label>
                       <select
                         name="modalita"
@@ -618,7 +654,7 @@ export default function HomePortale() {
 
                     <div>
                       <label className="block text-xs font-black uppercase text-slate-300 mb-1.5">
-                        Numero Partecipanti
+                        {t("participants_label")}
                       </label>
                       <select
                         name="partecipanti"
@@ -626,11 +662,11 @@ export default function HomePortale() {
                         onChange={handleChange}
                         className="w-full bg-slate-900 border border-slate-600 rounded-xl p-3.5 text-white font-bold"
                       >
-                        <option value="6">6 Squadre</option>
-                        <option value="8">8 Squadre</option>
-                        <option value="10">10 Squadre</option>
-                        <option value="12">12 Squadre</option>
-                        <option value="14">14 Squadre</option>
+                        <option value="6">6 {t("teams_label")}</option>
+                        <option value="8">8 {t("teams_label")}</option>
+                        <option value="10">10 {t("teams_label")}</option>
+                        <option value="12">12 {t("teams_label")}</option>
+                        <option value="14">14 {t("teams_label")}</option>
                       </select>
                     </div>
                   </div>
@@ -641,13 +677,12 @@ export default function HomePortale() {
                       onClick={() => setWizardStep(2)}
                       className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
                     >
-                      Avanti: Budget &amp; Rose →
+                      {t("next_budget")}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 2: BUDGET & COMPOSIZIONE ROSA CON PRESET RAPIDI */}
               {wizardStep === 2 && (
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-slate-700 text-xs">
@@ -758,20 +793,19 @@ export default function HomePortale() {
                       onClick={() => setWizardStep(1)}
                       className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3 rounded-xl text-xs uppercase"
                     >
-                      ← Indietro
+                      {t("back_btn")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setWizardStep(3)}
                       className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
                     >
-                      Avanti: Regole Sala Asta →
+                      {t("next_room")}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 3: MODALITÀ SALA ASTA */}
               {wizardStep === 3 && (
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -845,20 +879,19 @@ export default function HomePortale() {
                       onClick={() => setWizardStep(2)}
                       className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3 rounded-xl text-xs uppercase"
                     >
-                      ← Indietro
+                      {t("back_btn")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setWizardStep(4)}
                       className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-6 py-3 rounded-xl text-xs"
                     >
-                      Avanti: Riepilogo Finale →
+                      {t("next_summary")}
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 4: RIEPILOGO & CREAZIONE */}
               {wizardStep === 4 && (
                 <div className="space-y-5">
                   <div className="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-3 text-xs">
@@ -871,7 +904,7 @@ export default function HomePortale() {
                       <div>
                         <span className="text-slate-400 block">Formato &amp; Squadre</span>
                         <strong className="text-white">
-                          {formData.modalita.toUpperCase()} • {formData.partecipanti} Squadre
+                          {formData.modalita.toUpperCase()} • {formData.partecipanti} {t("teams_label")}
                         </strong>
                       </div>
                       <div>
@@ -895,9 +928,6 @@ export default function HomePortale() {
                         <strong className="text-white uppercase">{formData.astaChiamata}</strong>
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-400 pt-2 border-t border-slate-800">
-                      💡 Una volta creata la lega, potrai modificare qualsiasi impostazione dalla <strong>⚙️ Regia Admin</strong> della Dashboard.
-                    </p>
                   </div>
 
                   <div className="flex justify-between gap-3">
@@ -906,13 +936,13 @@ export default function HomePortale() {
                       onClick={() => setWizardStep(3)}
                       className="bg-slate-700 hover:bg-slate-600 text-white font-bold px-5 py-3.5 rounded-xl text-xs uppercase"
                     >
-                      ← Modifica Regole
+                      {t("edit_rules")}
                     </button>
                     <button
                       type="submit"
                       className="flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-base py-3.5 rounded-xl shadow-lg uppercase tracking-wider"
                     >
-                      Crea Lega &amp; Apri Tabellone →
+                      {t("create_league_btn")}
                     </button>
                   </div>
                 </div>
@@ -921,19 +951,32 @@ export default function HomePortale() {
           </div>
         ) : (
           <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-6 text-center space-y-3">
-            <h3 className="text-base font-black text-amber-400 uppercase">Vuoi creare e gestire una tua Lega?</h3>
-            <p className="text-xs text-slate-300 max-w-lg mx-auto">
-              {miaLicenza?.attiva
-                ? `Hai già raggiunto il limite massimo di ${maxLegheConsentite} leghe incluse nella tua licenza attuale.`
-                : "La creazione di una nuova lega è riservata agli Admin con licenza attiva. Contatta il supporto per attivare la tua licenza."}
-            </p>
-            <div className="flex justify-center pt-1">
+            <h3 className="text-base font-black text-amber-400 uppercase">{t("no_license_title")}</h3>
+            <p className="text-xs text-slate-300 max-w-lg mx-auto">{t("no_license_desc")}</p>
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              <a
+                href="https://fantaricccio.it/fantaasta-pro"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase text-xs px-5 py-2.5 rounded-xl transition"
+              >
+                {t("get_license_btn")}
+              </a>
               <SupportModal />
             </div>
           </div>
         )}
 
-        <footer className="text-center pt-4 pb-6 text-xs text-slate-500">
+        <footer className="text-center pt-4 pb-6 text-xs text-slate-500 flex flex-wrap justify-center gap-4">
+          <a
+            href="https://fantaricccio.it"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-amber-400 hover:underline font-bold"
+          >
+            {t("portal_link")}
+          </a>
+          <span>•</span>
           <Link href="/privacy" className="hover:text-amber-400 underline">
             Privacy, Cookie &amp; Termini di Utilizzo
           </Link>
