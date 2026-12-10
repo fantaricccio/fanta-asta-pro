@@ -48,12 +48,20 @@ export default function SuperAdminBackoffice() {
   // Campi editabili nella modal Utenti / Admin della lega
   const [nuovoAdminEmail, setNuovoAdminEmail] = useState("");
   const [slotEmailsDraft, setSlotEmailsDraft] = useState<Record<number, string>>({});
-  const [tempPasswordBox, setTempPasswordBox] = useState<{ email: string; tempPassword: string; emailInviata: boolean } | null>(null);
+  const [tempPasswordBox, setTempPasswordBox] = useState<{
+    email: string;
+    tempPassword: string;
+    emailInviata: boolean;
+  } | null>(null);
 
   useEffect(() => {
+    auth.languageCode = "it";
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        if (user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) {
+        if (
+          user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
+          user.email?.toLowerCase() === "info@fantaricccio.it"
+        ) {
           setAdminUser(user);
         } else {
           await signOut(auth);
@@ -159,7 +167,10 @@ export default function SuperAdminBackoffice() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthMessaggio("");
-    if (email.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase()) {
+    if (
+      email.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase() &&
+      email.toLowerCase() !== "info@fantaricccio.it"
+    ) {
       setAuthMessaggio("⛔ Email non autorizzata.");
       return;
     }
@@ -173,8 +184,12 @@ export default function SuperAdminBackoffice() {
   const handleGoogleLogin = async () => {
     setAuthMessaggio("");
     try {
+      googleProvider.setCustomParameters({ prompt: "select_account" });
       const result = await signInWithPopup(auth, googleProvider);
-      if (result.user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase()) {
+      if (
+        result.user.email?.toLowerCase() !== SUPER_ADMIN_EMAIL.toLowerCase() &&
+        result.user.email?.toLowerCase() !== "info@fantaricccio.it"
+      ) {
         await signOut(auth);
         setAuthMessaggio("⛔ Account Google non autorizzato.");
       }
@@ -187,6 +202,7 @@ export default function SuperAdminBackoffice() {
     if (!email) return;
     setIsResetting(true);
     try {
+      auth.languageCode = "it";
       await sendPasswordResetEmail(auth, email);
       setAuthMessaggio("✅ Email di reset inviata!");
     } catch {
@@ -214,17 +230,17 @@ export default function SuperAdminBackoffice() {
     }
     const primaConferma = confirm(
       `⚠️ ATTENZIONE: Stai per eseguire la CHIUSURA STAGIONE su tutte le ${leghe.length} leghe!\n\n` +
-      `Cosa verrà ELIMINATO per alleggerire il database:\n` +
-      `• Tutte le rose acquistate dei giocatori\n` +
-      `• Storico aste, log operazioni, sessioni riparazione, watchlist e offerte online\n` +
-      `• Tutti i crediti verranno riportati al budget iniziale\n\n` +
-      `Cosa verrà CONSERVATO:\n` +
-      `• Nomi delle leghe, squadre, loghi, email dei partecipanti e ALBO D'ORO!\n\n` +
-      `Vuoi continuare?`
+        `Cosa verrà ELIMINATO per alleggerire il database:\n` +
+        `• Tutte le rose acquistate dei giocatori\n` +
+        `• Storico aste, log operazioni, sessioni riparazione, watchlist e offerte online\n` +
+        `• Tutti i crediti verranno riportati al budget iniziale\n\n` +
+        `Cosa verrà CONSERVATO:\n` +
+        `• Nomi delle leghe, squadre, loghi, email dei partecipanti e ALBO D'ORO!\n\n` +
+        `Vuoi continuare?`
     );
     if (!primaConferma) return;
 
-    const digitato = prompt('Scrivi RESET STAGIONE per confermare definitivamente:');
+    const digitato = prompt("Scrivi RESET STAGIONE per confermare definitivamente:");
     if (digitato?.trim().toUpperCase() !== "RESET STAGIONE") {
       alert("Operazione annullata.");
       return;
@@ -259,7 +275,9 @@ export default function SuperAdminBackoffice() {
       });
     }
 
-    alert(`✅ Chiusura stagione completata! Tutte le ${leghe.length} leghe sono state ripulite e sono pronte per la nuova stagione (Albi d'Oro conservati).`);
+    alert(
+      `✅ Chiusura stagione completata! Tutte le ${leghe.length} leghe sono state ripulite e sono pronte per la nuova stagione (Albi d'Oro conservati).`
+    );
   };
 
   // --- GESTIONE AVANZATA ADMIN, PARTECIPANTI, INVITI E RESET PASSWORD TEMPORANEA ---
@@ -307,7 +325,7 @@ export default function SuperAdminBackoffice() {
             emailDestinatario: mailClean,
             nomeLega: lega.nomeLega,
             linkInvito,
-            mittente: "Super Admin FantaAsta Pro",
+            mittente: "Super Admin Fantaricccio FantaAsta Pro",
           }),
         });
         const data = await res.json();
@@ -315,7 +333,7 @@ export default function SuperAdminBackoffice() {
           alert(`✅ Email di invito inviata con successo a ${mailClean}!`);
         } else {
           const subject = `Invito Lega Fantacalcio: ${lega.nomeLega}`;
-          const body = `Ciao!\n\nSei stato invitato nella lega "${lega.nomeLega}" su FantaAsta Pro.\nAccedi da questo link:\n${linkInvito}`;
+          const body = `Ciao!\n\nSei stato invitato nella lega "${lega.nomeLega}" su Fantaricccio FantaAsta Pro.\nAccedi da questo link:\n${linkInvito}`;
           window.open(
             `mailto:${encodeURIComponent(mailClean)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
             "_blank"
@@ -334,6 +352,7 @@ export default function SuperAdminBackoffice() {
     if (!mailClean) return;
 
     try {
+      auth.languageCode = "it";
       await sendPasswordResetEmail(auth, mailClean).catch(() => {});
 
       const res = await fetch("/api/admin-reset-password", {
@@ -520,7 +539,7 @@ export default function SuperAdminBackoffice() {
         <div className="bg-neutral-900 border border-neutral-800 p-8 rounded-2xl shadow-2xl w-full max-w-md">
           <div className="text-center mb-6">
             <h1 className="text-3xl font-black text-red-500 tracking-widest uppercase">System Admin</h1>
-            <p className="text-neutral-400 mt-2 text-sm">Area riservata al proprietario della piattaforma</p>
+            <p className="text-neutral-400 mt-2 text-sm">Fantaricccio FantaAsta Pro • Area riservata</p>
           </div>
 
           <button
@@ -528,7 +547,7 @@ export default function SuperAdminBackoffice() {
             onClick={handleGoogleLogin}
             className="w-full bg-white hover:bg-neutral-200 text-neutral-900 font-bold py-3 px-4 rounded-lg shadow-md transition flex items-center justify-center gap-3 mb-6"
           >
-            Accedi con Google
+            Accedi con Google (scegli account)
           </button>
 
           <form onSubmit={handleLogin} className="space-y-4">
@@ -581,14 +600,13 @@ export default function SuperAdminBackoffice() {
   return (
     <main className="min-h-screen bg-neutral-950 text-neutral-100 p-4 md:p-8 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
-        
         <header className="border-b border-red-900/50 pb-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-black text-red-500 uppercase tracking-widest">
               Super Admin Area
             </h1>
             <p className="text-neutral-500 mt-1 text-xs md:text-sm">
-              Connesso come: <strong className="text-white">{adminUser.email}</strong>
+              Fantaricccio FantaAsta Pro • Connesso come: <strong className="text-white">{adminUser.email}</strong>
             </p>
           </div>
 
@@ -635,7 +653,7 @@ export default function SuperAdminBackoffice() {
               activeTab === "leghe" ? "bg-blue-600 text-white shadow" : "text-neutral-400 hover:text-white"
             }`}
           >
-            Leghe & Utenti ({leghe.length})
+            Leghe &amp; Utenti ({leghe.length})
           </button>
           <button
             onClick={() => setActiveTab("licenze")}
@@ -651,7 +669,7 @@ export default function SuperAdminBackoffice() {
               activeTab === "listoni" ? "bg-emerald-600 text-white shadow" : "text-neutral-400 hover:text-white"
             }`}
           >
-            Listoni Classic & Mantra
+            Listoni Classic &amp; Mantra
           </button>
           <button
             onClick={() => setActiveTab("ticket")}
@@ -750,7 +768,10 @@ export default function SuperAdminBackoffice() {
               </p>
             </div>
 
-            <form onSubmit={salvaLicenza} className="bg-neutral-950 p-4 rounded-xl border border-neutral-800 grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <form
+              onSubmit={salvaLicenza}
+              className="bg-neutral-950 p-4 rounded-xl border border-neutral-800 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
+            >
               <div className="md:col-span-2">
                 <label className="block text-[10px] font-bold text-neutral-400 uppercase mb-1">Email Cliente / Admin</label>
                 <input
@@ -891,7 +912,7 @@ export default function SuperAdminBackoffice() {
         {/* TAB 4: TICKET SUPPORTO */}
         {activeTab === "ticket" && (
           <section className="bg-neutral-900 rounded-xl border border-neutral-800 p-6 shadow-2xl space-y-4">
-            <h2 className="text-lg font-bold text-white">Segnalazioni & Richieste Supporto ({tickets.length})</h2>
+            <h2 className="text-lg font-bold text-white">Segnalazioni &amp; Richieste Supporto ({tickets.length})</h2>
             <div className="divide-y divide-neutral-800">
               {tickets.length === 0 ? (
                 <p className="py-8 text-center text-neutral-500 italic text-sm">Nessuna segnalazione ricevuta.</p>
@@ -943,7 +964,7 @@ export default function SuperAdminBackoffice() {
         {activeTab === "logs" && (
           <section className="bg-neutral-900 rounded-xl border border-neutral-800 p-6 shadow-2xl space-y-4">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <h2 className="text-lg font-bold text-white">Registro Operazioni Aste & Riparazioni</h2>
+              <h2 className="text-lg font-bold text-white">Registro Operazioni Aste &amp; Riparazioni</h2>
               <div className="flex flex-wrap gap-2">
                 <select
                   value={selectedLegaForLogs}
@@ -1011,7 +1032,7 @@ export default function SuperAdminBackoffice() {
           >
             <div className="bg-neutral-800 p-4 flex justify-between items-center border-b border-neutral-700">
               <h3 className="text-lg font-black text-white">
-                Gestione Utenti & Accessi • <span className="text-amber-400">{selectedLegaForUsers.nomeLega}</span>
+                Gestione Utenti &amp; Accessi • <span className="text-amber-400">{selectedLegaForUsers.nomeLega}</span>
               </h3>
               <button
                 type="button"
@@ -1029,7 +1050,10 @@ export default function SuperAdminBackoffice() {
                     🔐 Password Temporanea Generata per {tempPasswordBox.email}
                   </div>
                   <p className="text-neutral-200">
-                    Password temporanea: <strong className="font-mono text-base text-white bg-black/40 px-2 py-0.5 rounded">{tempPasswordBox.tempPassword}</strong>
+                    Password temporanea:{" "}
+                    <strong className="font-mono text-base text-white bg-black/40 px-2 py-0.5 rounded">
+                      {tempPasswordBox.tempPassword}
+                    </strong>
                   </p>
                   <p className="text-neutral-300">
                     {tempPasswordBox.emailInviata
