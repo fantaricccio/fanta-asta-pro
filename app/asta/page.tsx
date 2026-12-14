@@ -73,7 +73,7 @@ export default function SalaAstaLive() {
   const [bustaOffertaCrediti, setBustaOffertaCrediti] = useState<string>("1");
   const [bustaRicerca, setBustaRicerca] = useState<string>("");
   const [aprendoBuste, setAprendoBuste] = useState(false);
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [nowMs, setNowMs] = useState<number>(0);
 
   const playBeep = (freq: number, durationSec: number, type: OscillatorType = "sine") => {
     if (!audioAttivo || typeof window === "undefined") return;
@@ -97,6 +97,7 @@ export default function SalaAstaLive() {
   };
 
   useEffect(() => {
+    setNowMs(Date.now());
     const timer = setInterval(() => setNowMs(Date.now()), 5000);
     return () => clearInterval(timer);
   }, []);
@@ -394,8 +395,8 @@ export default function SalaAstaLive() {
   // Calcolo finestre temporali della tornata (Inizio -> Fine)
   const bustaInizioMs = sessioneBuste?.inizio ? new Date(sessioneBuste.inizio).getTime() : 0;
   const bustaFineMs = sessioneBuste?.scadenza ? new Date(sessioneBuste.scadenza).getTime() : Infinity;
-  const bustaNonAncoraIniziata = Boolean(sessioneBuste?.aperta && bustaInizioMs > nowMs);
-  const bustaScaduta = Boolean(sessioneBuste?.aperta && nowMs >= bustaFineMs);
+  const bustaNonAncoraIniziata = Boolean(sessioneBuste?.aperta && nowMs > 0 && bustaInizioMs > nowMs);
+  const bustaScaduta = Boolean(sessioneBuste?.aperta && nowMs > 0 && nowMs >= bustaFineMs);
   const bustaFinestraAttivaPerOfferte = Boolean(
     sessioneBuste?.aperta && !bustaNonAncoraIniziata && !bustaScaduta
   );
