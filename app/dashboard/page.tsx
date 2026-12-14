@@ -76,6 +76,13 @@ export default function DashboardLega() {
   const [filtroSquadraId, setFiltroSquadraId] = useState<string>("TUTTE");
   const [brokenLogos, setBrokenLogos] = useState<Record<number, boolean>>({});
 
+  // Stato apertura/chiusura singola squadra su Mobile/App quando è selezionato "TUTTE"
+  const [expandedMobileIds, setExpandedMobileIds] = useState<Record<number, boolean>>({});
+
+  const toggleMobileSquadra = (id: number) => {
+    setExpandedMobileIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
   // Modal Importazione Rose da Leghe Fantacalcio
   const [showImportLegheModal, setShowImportLegheModal] = useState(false);
 
@@ -86,6 +93,7 @@ export default function DashboardLega() {
   const [editEmailProprietario, setEditEmailProprietario] = useState("");
   const [editLogo, setEditLogo] = useState("");
   const [logoErrorMsg, setLogoErrorMsg] = useState("");
+  const [uploadingTeamLogo, setUploadingTeamLogo] = useState(false);
 
   // Modal Albo d'Oro & Analisi Rose
   const [showAlboDoro, setShowAlboDoro] = useState(false);
@@ -95,7 +103,7 @@ export default function DashboardLega() {
   const [alboSecondo, setAlboSecondo] = useState("");
   const [alboTerzo, setAlboTerzo] = useState("");
 
-  // Regia Unificata Admin (Pannello a schede)
+  // Regia Unificata Admin
   const [showRegiaAdmin, setShowRegiaAdmin] = useState(false);
   const [regiaTab, setRegiaTab] = useState<"asta" | "riparazione" | "inviti" | "import_export" | "regolamento">("asta");
 
@@ -118,7 +126,7 @@ export default function DashboardLega() {
   const [inviteEmailDest, setInviteEmailDest] = useState("");
   const [invioEmailInCorso, setInvioEmailInCorso] = useState(false);
 
-  // Wizard Guidato Riparazione & Svincoli (3 step sempre modificabili/riavviabili)
+  // Wizard Guidato Riparazione & Svincoli
   const [ripWizardStep, setRipWizardStep] = useState<1 | 2 | 3>(1);
   const [modalitaSvincoliAdmin, setModalitaSvincoliAdmin] = useState(false);
   const [svincoloTarget, setSvincoloTarget] = useState<{ squadra: any; calciatore: any; ruolo: string } | null>(null);
@@ -208,6 +216,7 @@ export default function DashboardLega() {
       (user.uid === lega.adminUid ||
         user.email?.toLowerCase() === lega.adminEmail?.toLowerCase() ||
         user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
+        user.email?.toLowerCase() === "info@fantaricccio.it" ||
         (Array.isArray(lega.coAdmins) &&
           lega.coAdmins.map((m: string) => m.toLowerCase()).includes(user.email?.toLowerCase() || "")))
   );
@@ -270,6 +279,44 @@ export default function DashboardLega() {
     await update(ref(db, `leghe/${legaId}`), {
       auditLogs: [nuovoLog, ...logsAttuali].slice(0, 300),
     });
+  };
+
+  // --- CARICAMENTO LOGO SQUADRA DA DISPOSITIVO (CLOUDINARY GRATUITO) ---
+  const handleUploadTeamLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+    const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+
+    if (!cloudName || !uploadPreset) {
+      setLogoErrorMsg("⚠️ Configura NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME e UPLOAD_PRESET su Vercel oppure incolla un link https://");
+      return;
+    }
+
+    setUploadingTeamLogo(true);
+    setLogoErrorMsg("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("upload_preset", uploadPreset);
+      fd.append("folder", "fantaricccio/loghi_squadre");
+
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: "POST",
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.secure_url) {
+        setEditLogo(data.secure_url);
+      } else {
+        setLogoErrorMsg("❌ Errore durante il caricamento dell'immagine.");
+      }
+    } catch {
+      setLogoErrorMsg("❌ Errore di rete durante il caricamento.");
+    } finally {
+      setUploadingTeamLogo(false);
+    }
   };
 
   // --- SALVATAGGIO & CONDIVISIONE REGOLAMENTO LEGA FC ---
@@ -1091,7 +1138,7 @@ export default function DashboardLega() {
     <main className="min-h-screen bg-slate-950 text-slate-100 p-2 md:p-3 pb-24 font-sans relative">
       <div className="w-full space-y-3">
         
-        {/* HEADER CON NUOVO LOGO FANTARICCCIO FANTA-ASTA PRO */}
+        {/* HEADER */}
         <header className="flex flex-col xl:flex-row justify-between items-center bg-slate-900 p-3.5 rounded-xl border border-slate-800 shadow-lg gap-3">
           <div className="flex items-center gap-3 w-full xl:w-auto">
             <button
@@ -1209,7 +1256,7 @@ export default function DashboardLega() {
           </div>
         </header>
 
-        {/* BANNER SVINCOLI ATTIVI (NORMALI O AL BUIO) */}
+        {/* BANNER SVINCOLI ATTIVI */}
         {(modalitaSvincoliAdmin && isAdminLega) || finestraPartecipantiAperta || (sessioneAttiva && isSessioneBuio && sessioneAttiva.finestraSvincoliAperta) ? (
           <div className="bg-rose-950/85 border border-rose-600/70 rounded-xl px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
             <div className="text-rose-100 space-y-0.5">
@@ -1298,13 +1345,13 @@ export default function DashboardLega() {
           </div>
         )}
 
-        {/* TABELLONE ROSE PROIEZIONE: TUTTE LE SQUADRE AFFIANCATE SU PC + SCORRIMENTO VERTICALE COMPLETO */}
+        {/* TABELLONE ROSE: SU SMARTPHONE/APP QUANDO È SU "TUTTE" MOSTRA LE CARD COMPATTE APRIBILI CON LA FRECCIA; SU PC RESTA IL TABELLONE COMPLETO AFFIANCATO */}
         <div className="w-full overflow-x-auto pb-16">
           <div
             className={
               squadreVisibili.length === 1
                 ? "flex justify-center"
-                : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-[repeat(var(--num-squadre),minmax(135px,1fr))] gap-2 items-start w-full"
+                : "grid grid-cols-1 md:grid-cols-4 lg:grid-cols-[repeat(var(--num-squadre),minmax(135px,1fr))] gap-2 items-start w-full"
             }
             style={{ "--num-squadre": squadreVisibili.length } as React.CSSProperties}
           >
@@ -1321,6 +1368,10 @@ export default function DashboardLega() {
               const safeLogoUrl = sanitizeImageUrl(squadra.logo);
               const isLegaNumerosa = squadreVisibili.length >= 10;
 
+              // Su mobile/app (<768px), se filtroSquadraId === "TUTTE", le rose partono chiuse e si aprono con la freccia
+              const isMobileAccordionMode = filtroSquadraId === "TUTTE" && squadreVisibili.length > 1;
+              const isExpandedMobile = !isMobileAccordionMode || Boolean(expandedMobileIds[squadra.id]);
+
               return (
                 <div
                   key={squadra.id}
@@ -1332,20 +1383,29 @@ export default function DashboardLega() {
                       : "border-slate-800"
                   } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "w-full"}`}
                 >
-                  {/* Intestazione Squadra fissa in alto anche mentre scorri giù fino agli attaccanti */}
-                  <div className="sticky top-0 z-20 bg-slate-800/95 backdrop-blur p-2 border-b border-slate-700 rounded-t-xl">
-                    <div className="flex items-center justify-between gap-1 mb-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                  {/* Intestazione Squadra (con freccia spacchetta su mobile quando è impostato su "Tutte") */}
+                  <div
+                    onClick={() => {
+                      if (isMobileAccordionMode && typeof window !== "undefined" && window.innerWidth < 768) {
+                        toggleMobileSquadra(squadra.id);
+                      }
+                    }}
+                    className={`sticky top-0 z-20 bg-slate-800/95 backdrop-blur p-2.5 md:p-2 border-b border-slate-700 ${
+                      isExpandedMobile ? "rounded-t-xl" : "rounded-xl md:rounded-t-xl md:rounded-b-none"
+                    } ${isMobileAccordionMode ? "cursor-pointer md:cursor-default" : ""}`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5 mb-2 md:mb-1.5">
+                      <div className="flex items-center gap-2 md:gap-1.5 min-w-0">
                         <div className="relative shrink-0">
                           {safeLogoUrl && !brokenLogos[squadra.id] ? (
                             <img
                               src={safeLogoUrl}
                               alt={squadra.nome}
                               onError={() => setBrokenLogos((prev) => ({ ...prev, [squadra.id]: true }))}
-                              className="w-7 h-7 rounded-full object-cover border border-slate-600 bg-white"
+                              className="w-8 h-8 md:w-7 md:h-7 rounded-full object-cover border border-slate-600 bg-white"
                             />
                           ) : (
-                            <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center border border-slate-600 text-[11px] font-black text-slate-300">
+                            <div className="w-8 h-8 md:w-7 md:h-7 rounded-full bg-slate-700 flex items-center justify-center border border-slate-600 text-xs md:text-[11px] font-black text-slate-300">
                               {squadra.nome?.charAt(0)?.toUpperCase() || "S"}
                             </div>
                           )}
@@ -1365,13 +1425,13 @@ export default function DashboardLega() {
                         <div className="min-w-0">
                           <h2
                             className={`font-black text-white truncate leading-tight ${
-                              isLegaNumerosa ? "text-xs" : "text-xs md:text-sm"
+                              isLegaNumerosa ? "text-sm md:text-xs" : "text-sm md:text-sm"
                             }`}
                             title={squadra.nome}
                           >
                             {squadra.nome}
                           </h2>
-                          <p className="text-[9px] text-slate-400 truncate">
+                          <p className="text-[10px] md:text-[9px] text-slate-400 truncate">
                             {isOnline ? (
                               <span className="text-emerald-400 font-bold">● Online</span>
                             ) : !squadra.emailProprietario ? (
@@ -1386,39 +1446,59 @@ export default function DashboardLega() {
                         </div>
                       </div>
 
-                      {puoModificareQuestaSquadra && (
-                        <button
-                          onClick={() => apriModalEdit(squadra)}
-                          className="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white px-1.5 py-0.5 rounded border border-slate-600 text-[9px] font-bold transition shrink-0"
-                          title="Modifica squadra"
-                        >
-                          ✏️
-                        </button>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {puoModificareQuestaSquadra && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              apriModalEdit(squadra);
+                            }}
+                            className="bg-slate-700 hover:bg-slate-600 text-slate-200 hover:text-white px-2 py-1 md:px-1.5 md:py-0.5 rounded border border-slate-600 text-[10px] md:text-[9px] font-bold transition shrink-0"
+                            title="Modifica squadra"
+                          >
+                            ✏️
+                          </button>
+                        )}
+
+                        {isMobileAccordionMode && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleMobileSquadra(squadra.id);
+                            }}
+                            aria-label={isExpandedMobile ? "Comprimi rosa" : "Spacchetta rosa"}
+                            className="md:hidden bg-slate-700/90 hover:bg-amber-500 text-amber-400 hover:text-slate-950 border border-slate-600 px-2.5 py-1 rounded-lg text-xs font-black transition"
+                          >
+                            {isExpandedMobile ? "▲" : "▼"}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1 text-center">
-                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
-                        <div className="text-[7px] uppercase text-slate-400 font-bold">Crediti</div>
-                        <div className="text-[11px] font-black text-amber-400">{squadra.crediti}</div>
+                    <div className="grid grid-cols-3 gap-1.5 md:gap-1 text-center">
+                      <div className="bg-slate-950/85 py-1.5 md:py-1 px-1 md:px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[8px] md:text-[7px] uppercase text-slate-400 font-bold">Crediti</div>
+                        <div className="text-xs md:text-[11px] font-black text-amber-400">{squadra.crediti}</div>
                       </div>
-                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
-                        <div className="text-[7px] uppercase text-slate-400 font-bold">Max</div>
-                        <div className="text-[11px] font-black text-emerald-400">{maxOfferta}</div>
+                      <div className="bg-slate-950/85 py-1.5 md:py-1 px-1 md:px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[8px] md:text-[7px] uppercase text-slate-400 font-bold">Max</div>
+                        <div className="text-xs md:text-[11px] font-black text-emerald-400">{maxOfferta}</div>
                       </div>
-                      <div className="bg-slate-950/85 py-1 px-0.5 rounded border border-slate-700/70">
-                        <div className="text-[7px] uppercase text-slate-400 font-bold">
+                      <div className="bg-slate-950/85 py-1.5 md:py-1 px-1 md:px-0.5 rounded border border-slate-700/70">
+                        <div className="text-[8px] md:text-[7px] uppercase text-slate-400 font-bold">
                           {mancantiTotali === 0 ? "OK" : `-${mancantiTotali}`}
                         </div>
-                        <div className="text-[11px] font-black text-white">
+                        <div className="text-xs md:text-[11px] font-black text-white">
                           {squadra.giocatoriOccupati}/{squadra.slotTotali}
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Elenco Reparti Completo fino all'ultimo Attaccante */}
-                  <div className="p-1.5 space-y-2 bg-slate-900 rounded-b-xl">
+                  {/* Elenco Reparti: spacchettabile su Mobile/App, sempre aperto su PC */}
+                  <div className={`${isExpandedMobile ? "block" : "hidden md:block"} p-1.5 space-y-2 bg-slate-900 rounded-b-xl`}>
                     {repartiConfig.map((rep) => {
                       const giocatoriPresi = squadra.rosa?.[rep.codice] || [];
                       const spesoReparto = giocatoriPresi.reduce(
@@ -1484,8 +1564,8 @@ export default function DashboardLega() {
                                           {calciatore.prezzoPagato}
                                         </span>
 
-                                        {puoSvincolareQuestaSquadra && (
-                                          prenotatoAlBuio ? (
+                                        {puoSvincolareQuestaSquadra &&
+                                          (prenotatoAlBuio ? (
                                             <button
                                               type="button"
                                               onClick={() => annullaSvincoloAlBuio(String(calciatore.id))}
@@ -1502,8 +1582,7 @@ export default function DashboardLega() {
                                             >
                                               {finestraBuioAperta ? "🔒" : "Taglia"}
                                             </button>
-                                          )
-                                        )}
+                                          ))}
                                       </div>
                                     </>
                                   ) : (
@@ -1629,7 +1708,6 @@ export default function DashboardLega() {
               </button>
             </div>
 
-            {/* Menu Schede Regia */}
             <div className="flex flex-wrap gap-1.5 bg-slate-950 p-2 border-b border-slate-800">
               {[
                 { id: "asta", label: "⚡ Sala Asta & Reset" },
@@ -1652,7 +1730,6 @@ export default function DashboardLega() {
             </div>
 
             <div className="p-6 overflow-y-auto space-y-5 flex-1 text-xs">
-              {/* SCHEDA 1: SALA ASTA & RESET */}
               {regiaTab === "asta" && (
                 <form onSubmit={salvaImpostazioniAsta} className="space-y-4">
                   <div>
@@ -1664,7 +1741,7 @@ export default function DashboardLega() {
                     >
                       <option value="manuale">In Presenza / Manuale (Solo Admin assegna)</option>
                       <option value="online">Online a Distanza (Turni Poker e rilanci live)</option>
-                      <option value="buste">Busta Chiusa per Svincolati</option>
+                      <option value="buste">Busta Chiusa a Tornate</option>
                     </select>
                   </div>
 
@@ -1749,7 +1826,6 @@ export default function DashboardLega() {
                 </form>
               )}
 
-              {/* SCHEDA 2: WIZARD GUIDATO RIPARAZIONE & SVINCOLI (ANCHE AL BUIO) */}
               {regiaTab === "riparazione" && (
                 <div className="space-y-5">
                   {sessioneAttiva && (
@@ -1805,7 +1881,6 @@ export default function DashboardLega() {
                     </div>
                   )}
 
-                  {/* WIZARD GUIDATO NUOVA RIPARAZIONE */}
                   <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
                     <div className="bg-slate-800/80 px-4 py-3 flex justify-between items-center border-b border-slate-700">
                       <span className="font-black text-amber-400 uppercase">
@@ -2066,7 +2141,6 @@ export default function DashboardLega() {
                 </div>
               )}
 
-              {/* SCHEDA 3: INVITI & PARTECIPANTI */}
               {regiaTab === "inviti" && (
                 <div className="space-y-4">
                   <p className="text-slate-300">
@@ -2129,7 +2203,6 @@ export default function DashboardLega() {
                 </div>
               )}
 
-              {/* SCHEDA 4: IMPORT / EXPORT LEGHE FC */}
               {regiaTab === "import_export" && (
                 <div className="space-y-4">
                   <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2">
@@ -2165,7 +2238,6 @@ export default function DashboardLega() {
                 </div>
               )}
 
-              {/* SCHEDA 5: EDITOR REGOLAMENTO UFFICIALE STILE LEGHE FC */}
               {regiaTab === "regolamento" && (
                 <form onSubmit={salvaRegolamentoLega} className="space-y-4">
                   <p className="text-slate-400">
@@ -2323,7 +2395,7 @@ export default function DashboardLega() {
         </div>
       )}
 
-      {/* MODAL CONFIGURAZIONE SQUADRA */}
+      {/* MODAL CONFIGURAZIONE SQUADRA (CON UPLOAD IMMAGINE LOGO) */}
       {editingTeam && (
         <div
           onClick={() => setEditingTeam(null)}
@@ -2380,8 +2452,28 @@ export default function DashboardLega() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase mb-1">Link Diretto Immagine Logo</label>
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-slate-400 uppercase">Logo Squadra</label>
+                <div className="flex items-center gap-3">
+                  {editLogo && (
+                    <img
+                      src={editLogo}
+                      alt="Anteprima Logo"
+                      className="w-12 h-12 rounded-full object-cover border border-amber-400 bg-white shrink-0"
+                    />
+                  )}
+                  <label className="flex-1 cursor-pointer bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs py-2.5 px-3 rounded-lg text-center transition">
+                    {uploadingTeamLogo ? "⏳ Caricamento immagine..." : "📷 Carica Foto/Logo dal dispositivo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingTeamLogo}
+                      onChange={handleUploadTeamLogoFile}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+
                 <input
                   type="url"
                   value={editLogo}
@@ -2389,8 +2481,8 @@ export default function DashboardLega() {
                     setEditLogo(e.target.value);
                     setLogoErrorMsg("");
                   }}
-                  placeholder="https://esempio.com/logo.png"
-                  className="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-white text-sm"
+                  placeholder="Oppure incolla link diretto https://..."
+                  className="w-full bg-slate-900 border border-slate-600 rounded-lg p-2.5 text-white text-xs"
                 />
                 {logoErrorMsg && <p className="text-xs text-red-400 font-bold mt-1">{logoErrorMsg}</p>}
               </div>

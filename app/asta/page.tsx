@@ -62,13 +62,18 @@ export default function SalaAstaLive() {
   const [wlNota, setWlNota] = useState<string>("");
   const [rightSidebarTab, setRightSidebarTab] = useState<"storico" | "watchlist">("storico");
 
-  // Modalità Asta a Busta Chiusa
-  const [bustaDurataOre, setBustaDurataOre] = useState<string>("24");
-  const [bustaTitolo, setBustaTitolo] = useState<string>("Buste Chiuse Svincolati");
+  // Modalità Asta a Busta Chiusa a Tornate Multiple
+  const [bustaTornataNum, setBustaTornataNum] = useState<number>(1);
+  const [bustaTitolo, setBustaTitolo] = useState<string>("1ª Tornata Buste Chiuse");
+  const [bustaRuoloConsentito, setBustaRuoloConsentito] = useState<string>("TUTTI");
+  const [bustaBaseAsta, setBustaBaseAsta] = useState<"1" | "quotazione">("1");
+  const [bustaInizioInput, setBustaInizioInput] = useState<string>("");
+  const [bustaFineInput, setBustaFineInput] = useState<string>("");
   const [bustaSelectedPlayer, setBustaSelectedPlayer] = useState<any>(null);
   const [bustaOffertaCrediti, setBustaOffertaCrediti] = useState<string>("1");
   const [bustaRicerca, setBustaRicerca] = useState<string>("");
   const [aprendoBuste, setAprendoBuste] = useState(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const playBeep = (freq: number, durationSec: number, type: OscillatorType = "sine") => {
     if (!audioAttivo || typeof window === "undefined") return;
@@ -90,6 +95,23 @@ export default function SalaAstaLive() {
       // Ignora se il browser blocca l'audio prima di un click
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Precompila orari default per la tornata buste (inizio: ora, fine: +24h)
+  useEffect(() => {
+    const toLocalInput = (d: Date) => {
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    const now = new Date();
+    const tomorrow = new Date(now.getTime() + 24 * 3600 * 1000);
+    setBustaInizioInput((prev) => prev || toLocalInput(now));
+    setBustaFineInput((prev) => prev || toLocalInput(tomorrow));
+  }, []);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
@@ -134,6 +156,15 @@ export default function SalaAstaLive() {
           if (data.impostazioniAsta.ruoloAttivo) setFiltroRuolo(data.impostazioniAsta.ruoloAttivo);
           if (data.impostazioniAsta.timerSecondi) setTimerSetupOnline(String(data.impostazioniAsta.timerSecondi));
         }
+        if (data.busteChiuse) {
+          const nextNum = data.busteChiuse.aperta
+            ? Number(data.busteChiuse.tornataNumero || 1)
+            : Number(data.busteChiuse.tornataNumero || 1) + 1;
+          setBustaTornataNum(nextNum);
+          if (!data.busteChiuse.aperta) {
+            setBustaTitolo(`${nextNum}ª Tornata Buste Chiuse`);
+          }
+        }
       }
       setLoading(false);
     });
@@ -167,6 +198,7 @@ export default function SalaAstaLive() {
       (user.uid === lega.adminUid ||
         user.email?.toLowerCase() === lega.adminEmail?.toLowerCase() ||
         user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase() ||
+        user.email?.toLowerCase() === "info@fantaricccio.it" ||
         (Array.isArray(lega.coAdmins) &&
           lega.coAdmins.map((m: string) => m.toLowerCase()).includes(user.email?.toLowerCase() || "")))
   );
@@ -232,22 +264,24 @@ export default function SalaAstaLive() {
     return g.ruolo;
   };
 
+  const matchFiltroRuolo = (g: any, filtro: string) => {
+    if (!filtro || filtro === "TUTTI") return true;
+    if (isMantra) {
+      const listaRuoli = (g.ruoloMantra || g.ruolo || "")
+        .split(/[;\/,\s]+/)
+        .map((x: string) => x.trim().toLowerCase());
+      return listaRuoli.includes(filtro.toLowerCase());
+    }
+    return g.ruolo === filtro;
+  };
+
   const giocatoriDisponibili = useMemo(() => {
     const ruoloFiltro = isModalitaOnline ? lega?.impostazioniAsta?.ruoloAttivo || "TUTTI" : filtroRuolo;
 
     return listone
       .filter((g) => {
         if (idGiocatoriAcquistati.has(String(g.id))) return false;
-        if (ruoloFiltro !== "TUTTI") {
-          if (isMantra) {
-            const listaRuoli = (g.ruoloMantra || g.ruolo || "")
-              .split(/[;\/,\s]+/)
-              .map((x: string) => x.trim().toLowerCase());
-            if (!listaRuoli.includes(ruoloFiltro.toLowerCase())) return false;
-          } else {
-            if (g.ruolo !== ruoloFiltro) return false;
-          }
-        }
+        if (!matchFiltroRuolo(g, ruoloFiltro)) return false;
         if (ricerca.trim() !== "") {
           const q = ricerca.toLowerCase();
           return g.nome.toLowerCase().includes(q) || g.squadra.toLowerCase().includes(q);
@@ -349,7 +383,7 @@ export default function SalaAstaLive() {
   }, [watchlistMap]);
 
   // =========================================================================
-  // ASTA A BUSTA CHIUSA PER SVINCOLATI
+  // ASTA A BUSTA CHIUSA A TORNATE MULTIPLE (INIZIALE O RIPARAZIONE)
   // =========================================================================
   const sessioneBuste = lega?.busteChiuse || null;
   const mieBusteInviate: any[] =
@@ -357,26 +391,73 @@ export default function SalaAstaLive() {
       ? Object.values(sessioneBuste.offerte?.[miaSquadra.id] || {})
       : [];
 
+  // Calcolo finestre temporali della tornata (Inizio -> Fine)
+  const bustaInizioMs = sessioneBuste?.inizio ? new Date(sessioneBuste.inizio).getTime() : 0;
+  const bustaFineMs = sessioneBuste?.scadenza ? new Date(sessioneBuste.scadenza).getTime() : Infinity;
+  const bustaNonAncoraIniziata = Boolean(sessioneBuste?.aperta && bustaInizioMs > nowMs);
+  const bustaScaduta = Boolean(sessioneBuste?.aperta && nowMs >= bustaFineMs);
+  const bustaFinestraAttivaPerOfferte = Boolean(
+    sessioneBuste?.aperta && !bustaNonAncoraIniziata && !bustaScaduta
+  );
+
+  // Calcolo slot ancora da completare per la mia squadra (totale e per ruolo della tornata)
+  const slotMancantiTotaliMiaSquadra = miaSquadra
+    ? Math.max(0, Number(miaSquadra.slotTotali || 0) - Number(miaSquadra.giocatoriOccupati || 0))
+    : 0;
+
+  const ruoloTornataBuste = sessioneBuste?.ruoloConsentito || "TUTTI";
+  const slotMancantiRuoloTornata = useMemo(() => {
+    if (!miaSquadra) return 0;
+    if (ruoloTornataBuste === "TUTTI" || isMantra) return slotMancantiTotaliMiaSquadra;
+    const occupatiNelRuolo = (miaSquadra.rosa?.[ruoloTornataBuste] || []).length;
+    const maxNelRuolo = getMaxSlotChiave(ruoloTornataBuste);
+    return Math.min(slotMancantiTotaliMiaSquadra, Math.max(0, maxNelRuolo - occupatiNelRuolo));
+  }, [miaSquadra, ruoloTornataBuste, slotMancantiTotaliMiaSquadra, isMantra]);
+
   const avviaSessioneBusteChiuse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!legaId || !isAdminLega) return;
-    const ore = Math.max(1, parseFloat(bustaDurataOre) || 24);
-    const scadenza = new Date(Date.now() + ore * 3600 * 1000).toISOString();
+
+    const startIso = bustaInizioInput ? new Date(bustaInizioInput).toISOString() : new Date().toISOString();
+    const endIso = bustaFineInput
+      ? new Date(bustaFineInput).toISOString()
+      : new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+    if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
+      alert("⚠️ La data/ora di chiusura deve essere successiva all'orario di apertura.");
+      return;
+    }
 
     await set(ref(db, `leghe/${legaId}/busteChiuse`), {
-      id: `busta_${Date.now()}`,
-      titolo: bustaTitolo.trim() || "Buste Chiuse Svincolati",
+      id: `busta_t${bustaTornataNum}_${Date.now()}`,
+      tornataNumero: bustaTornataNum,
+      titolo: bustaTitolo.trim() || `${bustaTornataNum}ª Tornata Buste Chiuse`,
+      ruoloConsentito: bustaRuoloConsentito,
+      baseAstaMode: bustaBaseAsta,
       aperta: true,
-      scadenza,
+      inizio: startIso,
+      scadenza: endIso,
       creataIl: new Date().toISOString(),
       offerte: null,
-      risultatiApertura: null,
+      risultatiApertura: sessioneBuste?.risultatiApertura || null,
     });
+  };
+
+  const getBaseMinimaBusta = (g: any) => {
+    if (sessioneBuste?.baseAstaMode === "quotazione") {
+      return Math.max(1, Number(g.quotazioneAttuale || g.quotazioneBase || 1));
+    }
+    return 1;
   };
 
   const inviaOffertaInBusta = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!legaId || !miaSquadra || !sessioneBuste?.aperta || !bustaSelectedPlayer) return;
+    if (!legaId || !miaSquadra || !bustaFinestraAttivaPerOfferte || !bustaSelectedPlayer) return;
+
+    if (!matchFiltroRuolo(bustaSelectedPlayer, ruoloTornataBuste)) {
+      alert(`⛔ In questa tornata sono ammessi solo calciatori del ruolo: ${ruoloTornataBuste}`);
+      return;
+    }
 
     const bloccoEx = verificaDivietoExGiocatore(miaSquadra, bustaSelectedPlayer.id);
     if (bloccoEx) {
@@ -387,19 +468,48 @@ export default function SalaAstaLive() {
     const chiaveRep = getChiaveReparto(bustaSelectedPlayer);
     const occupatiRuolo = (miaSquadra.rosa?.[chiaveRep] || []).length;
     const maxRuolo = getMaxSlotChiave(chiaveRep);
-    if (occupatiRuolo >= maxRuolo) {
-      alert(`⛔ Hai già completato gli slot ${chiaveRep} (${maxRuolo}/${maxRuolo})!`);
+    const busteGiaNelReparto = mieBusteInviate.filter(
+      (b: any) => b.chiaveReparto === chiaveRep && String(b.giocatoreId) !== String(bustaSelectedPlayer.id)
+    ).length;
+
+    if (occupatiRuolo + busteGiaNelReparto >= maxRuolo) {
+      alert(`⛔ Hai già raggiunto il limite di slot per il reparto ${chiaveRep} (${maxRuolo}/${maxRuolo})!`);
       return;
     }
 
-    const importo = Math.max(1, parseInt(bustaOffertaCrediti) || 1);
+    const giaPresente = mieBusteInviate.some(
+      (b: any) => String(b.giocatoreId) === String(bustaSelectedPlayer.id)
+    );
+    const numeroAltreBuste = mieBusteInviate.filter(
+      (b: any) => String(b.giocatoreId) !== String(bustaSelectedPlayer.id)
+    ).length;
+
+    if (!giaPresente && numeroAltreBuste >= slotMancantiRuoloTornata) {
+      alert(
+        `⛔ Hai già inviato ${numeroAltreBuste} buste, pari al numero massimo di calciatori che ti servono in questa tornata (${slotMancantiRuoloTornata})!`
+      );
+      return;
+    }
+
+    const baseMin = getBaseMinimaBusta(bustaSelectedPlayer);
+    const importo = parseInt(bustaOffertaCrediti) || 0;
+    if (importo < baseMin) {
+      alert(`⚠️ L'offerta minima per questo calciatore è ${baseMin} crediti.`);
+      return;
+    }
+
     const giaOffertiAltrove = mieBusteInviate
       .filter((b: any) => String(b.giocatoreId) !== String(bustaSelectedPlayer.id))
       .reduce((acc: number, b: any) => acc + Number(b.offerta || 0), 0);
 
-    const maxDisponibile = getOffertaMassima(miaSquadra) - giaOffertiAltrove;
+    // Riserva almeno 1 credito per ciascuno degli altri slot ancora scoperti
+    const slotResiduiOltreQuestaBusta = Math.max(0, slotMancantiTotaliMiaSquadra - (numeroAltreBuste + 1));
+    const maxDisponibile = Number(miaSquadra.crediti || 0) - giaOffertiAltrove - slotResiduiOltreQuestaBusta;
+
     if (importo > maxDisponibile) {
-      alert(`⛔ Crediti insufficienti considerando le altre buste già inviate (Max disponibile: ${Math.max(0, maxDisponibile)} cr).`);
+      alert(
+        `⛔ Crediti insufficienti considerando le altre buste inviate e gli slot rimanenti (Max disponibile: ${Math.max(0, maxDisponibile)} cr).`
+      );
       return;
     }
 
@@ -421,11 +531,11 @@ export default function SalaAstaLive() {
     setBustaSelectedPlayer(null);
     setBustaOffertaCrediti("1");
     setBustaRicerca("");
-    alert(`✉️ Busta segreta salvata! Puoi modificarla o ritirarla fino all'apertura.`);
+    alert(`✉️ Busta segreta salvata! Puoi modificarla o ritirarla fino alla chiusura della tornata.`);
   };
 
   const ritiraOffertaInBusta = async (giocatoreId: string) => {
-    if (!legaId || !miaSquadra || !sessioneBuste?.aperta) return;
+    if (!legaId || !miaSquadra || !bustaFinestraAttivaPerOfferte) return;
     await set(ref(db, `leghe/${legaId}/busteChiuse/offerte/${miaSquadra.id}/calc_${giocatoreId}`), null);
   };
 
@@ -433,7 +543,9 @@ export default function SalaAstaLive() {
     if (!legaId || !isAdminLega || !sessioneBuste) return;
     if (
       !confirm(
-        `🔓 Vuoi CHIUDERE le buste e APRIRE tutte le offerte segrete contemporaneamente?\n\nI calciatori con un unico miglior offerente verranno assegnati automaticamente; eventuali pareggi verranno segnalati per il ballottaggio.`
+        `🔓 Vuoi CHIUDERE la "${sessioneBuste.titolo}" e APRIRE tutte le buste segrete?\n\n` +
+          `• Il miglior offerente unico si aggiudica il calciatore.\n` +
+          `• In caso di PARITÀ di offerta massima, il calciatore NON viene assegnato e torna nella lista svincolati per la tornata successiva.`
       )
     ) {
       return;
@@ -453,9 +565,8 @@ export default function SalaAstaLive() {
 
       const updates: Record<string, any> = {};
       const risultati: any[] = [];
-      const faseNome = lega?.faseAttivaNome || "Buste Chiuse";
+      const tornataLabel = sessioneBuste.titolo || `${sessioneBuste.tornataNumero || 1}ª Tornata Buste Chiuse`;
 
-      // Copia mutabile locale delle squadre per scalare crediti e slot in sequenza
       const squadreMut: Record<number, any> = {};
       squadre.forEach((s) => {
         squadreMut[s.id] = {
@@ -473,12 +584,22 @@ export default function SalaAstaLive() {
         const pareggi = ordinate.filter((o) => Number(o.offerta) === Number(top.offerta));
 
         if (pareggi.length > 1) {
+          logsAggiornati.unshift({
+            timestamp: new Date().toISOString(),
+            fase: tornataLabel,
+            azione: "BUSTA PARITÀ (RIMESSO IN LISTA)",
+            dettaglio: `${top.nome} (${top.ruolo}) pareggio a ${top.offerta} cr tra ${pareggi
+              .map((p) => p.squadraNome)
+              .join(", ")} -> Rimesso tra gli svincolati`,
+            autore: "Apertura Buste",
+          });
+
           risultati.push({
             giocatoreId: calcId,
             nome: top.nome,
             ruolo: top.ruolo,
             esito: "PAREGGIO",
-            dettaglio: `Ballottaggio a ${top.offerta} cr tra: ${pareggi.map((p) => p.squadraNome).join(", ")}`,
+            dettaglio: `Parità a ${top.offerta} cr (${pareggi.map((p) => p.squadraNome).join(", ")}) → Rimesso negli svincolati`,
             offerte: ordinate,
           });
         } else {
@@ -495,7 +616,7 @@ export default function SalaAstaLive() {
               chiaveReparto: chiaveRep,
               squadraSerieA: top.squadraSerieA || "",
               prezzoPagato: Number(top.offerta),
-              fase: faseNome,
+              fase: tornataLabel,
               timestamp: new Date().toISOString(),
             };
             sq.rosa[chiaveRep] = [...curLista, acquisto];
@@ -509,7 +630,7 @@ export default function SalaAstaLive() {
             });
             logsAggiornati.unshift({
               timestamp: new Date().toISOString(),
-              fase: faseNome,
+              fase: tornataLabel,
               azione: "BUSTA CHIUSA",
               dettaglio: `${top.nome} (${top.ruolo}) -> ${sq.nome} a ${top.offerta} cr`,
               autore: "Apertura Buste",
@@ -542,14 +663,20 @@ export default function SalaAstaLive() {
         updates[`leghe/${legaId}/squadre/squadra_${sq.id}/rosa`] = sq.rosa;
       });
 
+      const prossimaTornata = Number(sessioneBuste.tornataNumero || 1) + 1;
       updates[`leghe/${legaId}/storicoAsta`] = storicoAggiornato.slice(0, 100);
       updates[`leghe/${legaId}/auditLogs`] = logsAggiornati.slice(0, 300);
       updates[`leghe/${legaId}/busteChiuse/aperta`] = false;
       updates[`leghe/${legaId}/busteChiuse/risultatiApertura`] = risultati;
 
+      setBustaTornataNum(prossimaTornata);
+      setBustaTitolo(`${prossimaTornata}ª Tornata Buste Chiuse`);
+
       await update(ref(db), updates);
       playBeep(880, 0.35, "triangle");
-      alert(`✅ Buste aperte! Controlla l'esito delle assegnazioni ed eventuali pareggi.`);
+      alert(
+        `✅ Tornata chiusa e buste aperte! I calciatori in parità sono tornati negli svincolati e puoi ora avviare la ${prossimaTornata}ª Tornata.`
+      );
     } finally {
       setAprendoBuste(false);
     }
@@ -574,7 +701,7 @@ export default function SalaAstaLive() {
   const avviaAstaOnline = async () => {
     if (!legaId || !isAdminLega) return;
 
-    let poolSquadreIds = connessiIds.length > 0 ? [...connessiIds] : squadre.map((s) => s.id);
+    const poolSquadreIds = connessiIds.length > 0 ? [...connessiIds] : squadre.map((s) => s.id);
     if (poolSquadreIds.length === 0) return;
 
     for (let i = poolSquadreIds.length - 1; i > 0; i--) {
@@ -956,7 +1083,8 @@ export default function SalaAstaLive() {
     const squadra = squadre.find((s) => Number(s.id) === Number(item.squadraId));
     if (!squadra) return;
 
-    const chiaveRep = item.chiaveReparto || (isMantra ? (item.ruolo?.toLowerCase().includes("por") ? "POR" : "MOV") : item.ruolo);
+    const chiaveRep =
+      item.chiaveReparto || (isMantra ? (item.ruolo?.toLowerCase().includes("por") ? "POR" : "MOV") : item.ruolo);
     const rosaRuolo = squadra.rosa?.[chiaveRep] || [];
     const rosaAggiornata = rosaRuolo.filter((g: any) => String(g.id) !== String(item.id));
     const storicoAggiornato = (lega?.storicoAsta || []).filter(
@@ -1028,7 +1156,6 @@ export default function SalaAstaLive() {
   const storicoAssegnazioni: any[] = lega?.storicoAsta || [];
   const listaFiltriRuolo = isMantra ? RUOLI_MANTRA : RUOLI_CLASSIC;
 
-  // Verifica se il giocatore sul palco è nella Watchlist privata dell'utente
   const giocatoreSulPalco = isModalitaOnline ? statoOnline.giocatoreCorrente : giocatoreSelezionato;
   const watchlistTargetSulPalco = giocatoreSulPalco
     ? watchlistMap[`calc_${giocatoreSulPalco.id}`]
@@ -1226,7 +1353,7 @@ export default function SalaAstaLive() {
           </div>
         </header>
 
-        {/* ALERT PRIVATO WATCHLIST QUANDO UN TUO OBIETTIVO SALE SUL PALCO */}
+        {/* ALERT PRIVATO WATCHLIST */}
         {watchlistTargetSulPalco && (
           <div
             className={`rounded-xl p-3.5 border flex flex-wrap items-center justify-between gap-3 text-xs ${
@@ -1256,18 +1383,25 @@ export default function SalaAstaLive() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 space-y-4">
             {/* =============================================================== */}
-            {/* MODALITÀ 3: ASTA A BUSTA CHIUSA PER SVINCOLATI                  */}
+            {/* MODALITÀ 3: ASTA A BUSTA CHIUSA A TORNATE MULTIPLE              */}
             {/* =============================================================== */}
             {isModalitaBuste ? (
               <div className="space-y-4">
                 <section className="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-800 pb-3">
                     <div>
-                      <span className="bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-                        Offerte Segrete per Svincolati
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="bg-amber-500/20 text-amber-300 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
+                          Offerte Segrete • Tornata #{sessioneBuste?.tornataNumero || bustaTornataNum}
+                        </span>
+                        {sessioneBuste?.aperta && (
+                          <span className="bg-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
+                            Ruoli: {ruoloTornataBuste}
+                          </span>
+                        )}
+                      </div>
                       <h2 className="text-lg font-black text-white mt-1">
-                        ✉️ {sessioneBuste?.titolo || "Asta a Busta Chiusa"}
+                        ✉️ {sessioneBuste?.titolo || `${bustaTornataNum}ª Tornata Buste Chiuse`}
                       </h2>
                     </div>
 
@@ -1283,36 +1417,91 @@ export default function SalaAstaLive() {
                     )}
                   </div>
 
-                  {/* Configurazione Admin se nessuna sessione buste è aperta */}
+                  {/* Configurazione Admin per aprire una nuova Tornata di Buste Chiuse */}
                   {!sessioneBuste?.aperta && isAdminLega && (
                     <form onSubmit={avviaSessioneBusteChiuse} className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3 text-xs">
-                      <div className="font-black text-amber-400 uppercase">Apri Nuova Sessione a Buste Chiuse</div>
+                      <div className="flex justify-between items-center">
+                        <span className="font-black text-amber-400 uppercase">
+                          Configura e Avvia {bustaTornataNum}ª Tornata a Buste Chiuse
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          Valida sia per asta iniziale che per svincolati
+                        </span>
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="sm:col-span-2">
-                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Titolo Sessione</label>
+                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Titolo Tornata</label>
                           <input
                             type="text"
+                            required
                             value={bustaTitolo}
                             onChange={(e) => setBustaTitolo(e.target.value)}
                             className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Durata (Ore)</label>
-                          <input
-                            type="number"
-                            min="1"
-                            value={bustaDurataOre}
-                            onChange={(e) => setBustaDurataOre(e.target.value)}
-                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold text-center"
-                          />
+                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Ruolo Tornata</label>
+                          <select
+                            value={bustaRuoloConsentito}
+                            onChange={(e) => setBustaRuoloConsentito(e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-amber-300 font-bold"
+                          >
+                            <option value="TUTTI">Tutti i Ruoli insieme</option>
+                            {listaFiltriRuolo
+                              .filter((r) => r !== "TUTTI")
+                              .map((r) => (
+                                <option key={r} value={r}>
+                                  Solo Ruolo: {r}
+                                </option>
+                              ))}
+                          </select>
                         </div>
                       </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Data/Ora Apertura</label>
+                          <input
+                            type="datetime-local"
+                            required
+                            value={bustaInizioInput}
+                            onChange={(e) => setBustaInizioInput(e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Data/Ora Chiusura</label>
+                          <input
+                            type="datetime-local"
+                            required
+                            value={bustaFineInput}
+                            onChange={(e) => setBustaFineInput(e.target.value)}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase mb-1">Base d&apos;Asta Minima</label>
+                          <select
+                            value={bustaBaseAsta}
+                            onChange={(e) => setBustaBaseAsta(e.target.value as "1" | "quotazione")}
+                            className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white font-bold"
+                          >
+                            <option value="1">Da 1 credito</option>
+                            <option value="quotazione">Quotazione listone</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-slate-400">
+                        ℹ️ Ogni partecipante potrà inserire fino a un massimo di offerte pari agli slot mancanti nella propria rosa. In caso di parità, il calciatore tornerà automaticamente negli svincolati per la tornata successiva.
+                      </p>
+
                       <button
                         type="submit"
                         className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase py-3 rounded-xl"
                       >
-                        Avvia Buste Chiuse Ora
+                        Avvia {bustaTornataNum}ª Tornata Buste Chiuse
                       </button>
                     </form>
                   )}
@@ -1320,25 +1509,54 @@ export default function SalaAstaLive() {
                   {/* Modulo Offerta Segreta per il Partecipante */}
                   {sessioneBuste?.aperta && miaSquadra && (
                     <div className="space-y-4 text-xs">
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
-                        <span>
-                          Squadra: <strong className="text-amber-400">{miaSquadra.nome}</strong> • Crediti residui:{" "}
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block">Squadra</span>
+                          <strong className="text-amber-400">{miaSquadra.nome}</strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block">Crediti Residui</span>
                           <strong className="text-emerald-400">{miaSquadra.crediti} cr</strong>
-                        </span>
-                        {sessioneBuste.scadenza && (
-                          <span className="text-slate-400">
-                            Scadenza:{" "}
-                            <strong className="text-white">
-                              {new Date(sessioneBuste.scadenza).toLocaleString("it-IT", {
-                                day: "2-digit",
-                                month: "2-digit",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </strong>
-                          </span>
-                        )}
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block">Buste Inviate / Max</span>
+                          <strong className="text-white">
+                            {mieBusteInviate.length} / {slotMancantiRuoloTornata}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-400 block">Chiusura Tornata</span>
+                          <strong className="text-sky-300">
+                            {sessioneBuste.scadenza
+                              ? new Date(sessioneBuste.scadenza).toLocaleString("it-IT", {
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : "Manuale"}
+                          </strong>
+                        </div>
                       </div>
+
+                      {bustaNonAncoraIniziata ? (
+                        <div className="bg-amber-950/60 border border-amber-500/40 text-amber-200 p-4 rounded-xl text-center">
+                          ⏳ Questa tornata aprirà alle{" "}
+                          <strong>
+                            {new Date(sessioneBuste.inizio).toLocaleString("it-IT", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </strong>
+                          .
+                        </div>
+                      ) : bustaScaduta ? (
+                        <div className="bg-red-950/60 border border-red-500/40 text-red-200 p-4 rounded-xl text-center">
+                          🔒 Tempo scaduto per questa tornata! In attesa che l&apos;Admin apra tutte le buste.
+                        </div>
+                      ) : null}
 
                       {/* Le mie buste già inviate */}
                       {mieBusteInviate.length > 0 && (
@@ -1360,13 +1578,15 @@ export default function SalaAstaLive() {
                                 </div>
                                 <div className="flex items-center gap-3">
                                   <span className="font-mono font-black text-amber-400">{b.offerta} cr</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => ritiraOffertaInBusta(b.giocatoreId)}
-                                    className="text-red-400 hover:text-red-300 font-bold"
-                                  >
-                                    Ritira
-                                  </button>
+                                  {bustaFinestraAttivaPerOfferte && (
+                                    <button
+                                      type="button"
+                                      onClick={() => ritiraOffertaInBusta(b.giocatoreId)}
+                                      className="text-red-400 hover:text-red-300 font-bold"
+                                    >
+                                      Ritira
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             ))}
@@ -1375,89 +1595,97 @@ export default function SalaAstaLive() {
                       )}
 
                       {/* Selezione Calciatore Svincolato per inserire offerta in busta */}
-                      {!bustaSelectedPlayer ? (
-                        <div className="space-y-2">
-                          <input
-                            type="text"
-                            value={bustaRicerca}
-                            onChange={(e) => setBustaRicerca(e.target.value)}
-                            placeholder="Cerca svincolato su cui fare un'offerta in busta chiusa..."
-                            className="w-full bg-slate-950 border border-slate-700 rounded-xl py-2.5 px-3.5 text-white"
-                          />
-                          <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-800 divide-y divide-slate-800">
-                            {listone
-                              .filter(
-                                (g) =>
-                                  !idGiocatoriAcquistati.has(String(g.id)) &&
-                                  (bustaRicerca.trim() === "" ||
-                                    g.nome.toLowerCase().includes(bustaRicerca.toLowerCase()) ||
-                                    g.squadra.toLowerCase().includes(bustaRicerca.toLowerCase()))
-                              )
-                              .slice(0, 30)
-                              .map((g) => {
-                                const rVis = getRuoloDisplay(g);
-                                return (
-                                  <div
-                                    key={g.id}
-                                    onClick={() => {
-                                      setBustaSelectedPlayer(g);
-                                      setBustaOffertaCrediti("1");
-                                    }}
-                                    className="p-2.5 hover:bg-slate-800 cursor-pointer flex items-center justify-between"
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <span className={`px-1.5 py-0.5 rounded font-black text-[10px] ${badgeRuolo(rVis)}`}>
-                                        {rVis}
-                                      </span>
-                                      <span className="font-bold text-white">{g.nome}</span>
-                                      <span className="text-[10px] text-slate-400">({g.squadra})</span>
-                                    </div>
-                                    <span className="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded text-[10px] uppercase">
-                                      Offri in Busta
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                          </div>
-                        </div>
-                      ) : (
-                        <form
-                          onSubmit={inviaOffertaInBusta}
-                          className="bg-slate-950 border border-amber-500/50 rounded-xl p-4 space-y-3"
-                        >
-                          <div className="flex justify-between items-center">
-                            <div>
-                              <span className="text-[10px] uppercase text-slate-400">Offerta Segreta per:</span>
-                              <div className="text-base font-black text-white">
-                                {bustaSelectedPlayer.nome} ({getRuoloDisplay(bustaSelectedPlayer)})
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setBustaSelectedPlayer(null)}
-                              className="text-slate-400 hover:text-white"
-                            >
-                              ✕ Annulla
-                            </button>
-                          </div>
-
-                          <div className="flex gap-2">
+                      {bustaFinestraAttivaPerOfferte && (
+                        !bustaSelectedPlayer ? (
+                          <div className="space-y-2">
                             <input
-                              type="number"
-                              min="1"
-                              required
-                              value={bustaOffertaCrediti}
-                              onChange={(e) => setBustaOffertaCrediti(e.target.value)}
-                              className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-lg font-black text-amber-400"
+                              type="text"
+                              value={bustaRicerca}
+                              onChange={(e) => setBustaRicerca(e.target.value)}
+                              placeholder={`Cerca calciatore (${ruoloTornataBuste}) su cui fare un'offerta in busta...`}
+                              className="w-full bg-slate-950 border border-slate-700 rounded-xl py-2.5 px-3.5 text-white"
                             />
-                            <button
-                              type="submit"
-                              className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-5 rounded-xl"
-                            >
-                              Sigilla Busta ✉️
-                            </button>
+                            <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-800 divide-y divide-slate-800">
+                              {listone
+                                .filter(
+                                  (g) =>
+                                    !idGiocatoriAcquistati.has(String(g.id)) &&
+                                    matchFiltroRuolo(g, ruoloTornataBuste) &&
+                                    (bustaRicerca.trim() === "" ||
+                                      g.nome.toLowerCase().includes(bustaRicerca.toLowerCase()) ||
+                                      g.squadra.toLowerCase().includes(bustaRicerca.toLowerCase()))
+                                )
+                                .slice(0, 40)
+                                .map((g) => {
+                                  const rVis = getRuoloDisplay(g);
+                                  const baseMin = getBaseMinimaBusta(g);
+                                  return (
+                                    <div
+                                      key={g.id}
+                                      onClick={() => {
+                                        setBustaSelectedPlayer(g);
+                                        setBustaOffertaCrediti(String(baseMin));
+                                      }}
+                                      className="p-2.5 hover:bg-slate-800 cursor-pointer flex items-center justify-between"
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <span className={`px-1.5 py-0.5 rounded font-black text-[10px] ${badgeRuolo(rVis)}`}>
+                                          {rVis}
+                                        </span>
+                                        <span className="font-bold text-white">{g.nome}</span>
+                                        <span className="text-[10px] text-slate-400">
+                                          ({g.squadra} • Base {baseMin} cr)
+                                        </span>
+                                      </div>
+                                      <span className="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded text-[10px] uppercase">
+                                        Offri in Busta
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                            </div>
                           </div>
-                        </form>
+                        ) : (
+                          <form
+                            onSubmit={inviaOffertaInBusta}
+                            className="bg-slate-950 border border-amber-500/50 rounded-xl p-4 space-y-3"
+                          >
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <span className="text-[10px] uppercase text-slate-400">
+                                  Offerta Segreta (min {getBaseMinimaBusta(bustaSelectedPlayer)} cr):
+                                </span>
+                                <div className="text-base font-black text-white">
+                                  {bustaSelectedPlayer.nome} ({getRuoloDisplay(bustaSelectedPlayer)})
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setBustaSelectedPlayer(null)}
+                                className="text-slate-400 hover:text-white"
+                              >
+                                ✕ Annulla
+                              </button>
+                            </div>
+
+                            <div className="flex gap-2">
+                              <input
+                                type="number"
+                                min={getBaseMinimaBusta(bustaSelectedPlayer)}
+                                required
+                                value={bustaOffertaCrediti}
+                                onChange={(e) => setBustaOffertaCrediti(e.target.value)}
+                                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-lg font-black text-amber-400"
+                              />
+                              <button
+                                type="submit"
+                                className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black uppercase px-5 rounded-xl"
+                              >
+                                Sigilla Busta ✉️
+                              </button>
+                            </div>
+                          </form>
+                        )
                       )}
                     </div>
                   )}
@@ -1466,7 +1694,7 @@ export default function SalaAstaLive() {
                   {sessioneBuste?.risultatiApertura && (
                     <div className="space-y-2 pt-3 border-t border-slate-800 text-xs">
                       <h3 className="font-black uppercase text-emerald-400">
-                        🔓 Esito Apertura Buste Chiuse
+                        🔓 Esito Ultima Apertura Buste Chiuse
                       </h3>
                       {sessioneBuste.risultatiApertura.map((ris: any, idx: number) => (
                         <div
@@ -1494,7 +1722,7 @@ export default function SalaAstaLive() {
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-1">
-                            Tutte le buste: {(ris.offerte || []).map((o: any) => `${o.squadraNome} (${o.offerta} cr)`).join(" • ")}
+                            Buste ricevute: {(ris.offerte || []).map((o: any) => `${o.squadraNome} (${o.offerta} cr)`).join(" • ")}
                           </div>
                         </div>
                       ))}
