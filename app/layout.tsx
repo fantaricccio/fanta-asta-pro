@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "./globals.css";
 import SessionTimeoutGuard from "../components/SessionTimeoutGuard";
 import MaintenanceGate from "../components/MaintenanceGate";
@@ -16,6 +17,9 @@ export const metadata: Metadata = {
     icon: "/logo.jpeg",
     apple: "/logo.jpeg",
   },
+  other: {
+    "google-adsense-account": "ca-pub-4558346421479409",
+  },
 };
 
 export default function RootLayout({
@@ -26,6 +30,13 @@ export default function RootLayout({
   return (
     <html lang="it">
       <body className="bg-slate-950 text-slate-100 antialiased">
+        <Script
+          id="adsense-script"
+          async
+          strategy="afterInteractive"
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4558346421479409"
+          crossOrigin="anonymous"
+        />
         <LanguageProvider>
           <SessionTimeoutGuard>
             <MaintenanceGate>
