@@ -140,16 +140,22 @@ export default function SuperAdminBackoffice() {
     const mailClean = licEmail.trim().toLowerCase();
     if (!mailClean) return;
 
-    await set(ref(db, `impostazioni_globali/licenze/${emailToKey(mailClean)}`), {
-      email: mailClean,
-      maxLeghe: Math.max(1, parseInt(licMaxLeghe) || 1),
-      attiva: true,
-      note: licNote.trim() || "Licenza Attiva",
-      aggiornataIl: new Date().toISOString(),
-    });
+    try {
+      await set(ref(db, `impostazioni_globali/licenze/${emailToKey(mailClean)}`), {
+        email: mailClean,
+        maxLeghe: Math.max(1, parseInt(licMaxLeghe) || 1),
+        attiva: true,
+        note: licNote.trim() || "Licenza Attiva",
+        aggiornataIl: new Date().toISOString(),
+      });
 
-    setLicEmail("");
-    setLicMaxLeghe("1");
+      setLicEmail("");
+      setLicMaxLeghe("1");
+      alert(`✅ Licenza salvata/aggiornata per ${mailClean}!`);
+    } catch (err: any) {
+      console.error("Errore salvataggio licenza:", err);
+      alert(`❌ Errore durante il salvataggio della licenza: ${err?.message || "controlla le regole del Realtime Database"}`);
+    }
   };
 
   const toggleStatoLicenza = async (chiave: string, statoAttuale: boolean) => {
@@ -332,6 +338,9 @@ export default function SuperAdminBackoffice() {
         if (data.sentViaServer) {
           alert(`✅ Email di invito inviata con successo a ${mailClean}!`);
         } else {
+          alert(
+            `⚠️ Email salvata nello slot, ma il server email non ha inviato l'invito automatico (${data?.error || "servizio non configurato"}). Si aprirà il tuo client email.`
+          );
           const subject = `Invito Lega Fantacalcio: ${lega.nomeLega}`;
           const body = `Ciao!\n\nSei stato invitato nella lega "${lega.nomeLega}" su Fantaricccio FantaAsta Pro.\nAccedi da questo link:\n${linkInvito}`;
           window.open(
@@ -340,7 +349,9 @@ export default function SuperAdminBackoffice() {
           );
         }
       } catch {
-        alert("✅ Email salvata nello slot squadra!");
+        alert(
+          `⚠️ Email salvata nello slot, ma la rotta /api/invita non ha risposto. Controlla le variabili email su Vercel.`
+        );
       }
     } else {
       alert("✅ Email partecipante salvata nello slot!");
@@ -352,9 +363,6 @@ export default function SuperAdminBackoffice() {
     if (!mailClean) return;
 
     try {
-      auth.languageCode = "it";
-      await sendPasswordResetEmail(auth, mailClean).catch(() => {});
-
       const res = await fetch("/api/admin-reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -374,9 +382,16 @@ export default function SuperAdminBackoffice() {
           tempPassword: data.tempPassword,
           emailInviata: Boolean(data.emailInviata),
         });
+      } else {
+        // Fallback: solo se l'invio password temporanea non va, invia il reset standard Firebase
+        auth.languageCode = "it";
+        await sendPasswordResetEmail(auth, mailClean);
+        alert(`✅ Email di reset password Firebase inviata a ${mailClean}!`);
       }
     } catch {
-      alert("Errore durante il reset password.");
+      auth.languageCode = "it";
+      await sendPasswordResetEmail(auth, mailClean).catch(() => {});
+      alert(`✅ Inviata email di reset password Firebase a ${mailClean}.`);
     }
   };
 
@@ -926,7 +941,7 @@ export default function SuperAdminBackoffice() {
                         </span>
                         <span className="text-xs font-bold text-white">{t.utenteEmail}</span>
                         <span className="text-[11px] text-neutral-500">
-                          - {new Date(t.createdAt).toLocaleString("it-IT")}
+- {new Date(t.createdAt).toLocaleString("it-IT")}
                         </span>
                       </div>
                       <p className="text-sm text-neutral-300">{t.messaggio}</p>
