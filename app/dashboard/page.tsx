@@ -595,6 +595,30 @@ export default function DashboardLega() {
       return;
     }
 
+    const oldEmail = (editingTeam.emailProprietario || "").trim().toLowerCase();
+    const newEmail = isAdminLega ? editEmailProprietario.trim().toLowerCase() : oldEmail;
+
+    if (isAdminLega && newEmail) {
+      const duplicato = squadre.find(
+        (sq) =>
+          sq.id !== editingTeam.id &&
+          (sq.emailProprietario || "").trim().toLowerCase() === newEmail
+      );
+      if (duplicato) {
+        alert(
+          `⛔ L'email "${newEmail}" è già assegnata alla squadra "${duplicato.nome}" in questa lega!\n\nUna stessa email non può occupare 2 slot nella stessa lega.`
+        );
+        return;
+      }
+
+      if (oldEmail && oldEmail !== newEmail) {
+        const confermaCambio = confirm(
+          `⚠️ Lo slot "${editingTeam.nome}" è già assegnato a "${oldEmail}".\n\nContinuando con il salvataggio procederai al cambio di partecipante con "${newEmail}" e verrà inviato un nuovo invito.`
+        );
+        if (!confermaCambio) return;
+      }
+    }
+
     setBrokenLogos((prev) => ({ ...prev, [editingTeam.id]: false }));
     const teamRef = ref(db, `leghe/${legaId}/squadre/squadra_${editingTeam.id}`);
 
@@ -604,11 +628,50 @@ export default function DashboardLega() {
       logo: cleanLogo,
     };
 
+    const deveInviareInvito = Boolean(isAdminLega && newEmail && newEmail !== oldEmail);
     if (isAdminLega) {
-      payload.emailProprietario = editEmailProprietario.trim().toLowerCase();
+      payload.emailProprietario = newEmail;
+      if (deveInviareInvito) {
+        payload.statoInvito = "invitato";
+        payload.invitatoIl = new Date().toISOString();
+        payload.ultimoAccesso = null;
+      } else if (!newEmail) {
+        payload.statoInvito = "";
+        payload.ultimoAccesso = null;
+      }
     }
 
     await update(teamRef, payload);
+
+    if (deveInviareInvito) {
+      const linkInvito = getInviteUrl();
+      try {
+        const res = await fetch("/api/invita", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            emailDestinatario: newEmail,
+            nomeLega: lega?.nomeLega,
+            linkInvito,
+            mittente: lega?.adminName || user?.email,
+          }),
+        });
+        const data = await res.json();
+        if (data.sentViaServer) {
+          alert(`✅ Dati salvati e invito inviato via email a ${newEmail}!`);
+        } else {
+          const oggetto = `Invito Lega Fantacalcio: ${lega?.nomeLega}`;
+          const corpo = `Ciao!\n\nSei stato invitato a partecipare alla lega "${lega?.nomeLega}" su Fantaricccio FantaAsta Pro.\n\nClicca sul link qui sotto per registrarti e scegliere la tua squadra:\n${linkInvito}\n\nA presto!`;
+          window.open(
+            `mailto:${encodeURIComponent(newEmail)}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(corpo)}`,
+            "_blank"
+          );
+        }
+      } catch {
+        alert(`✅ Dati salvati! (Non è stato possibile inviare l'email automatica a ${newEmail}).`);
+      }
+    }
+
     setEditingTeam(null);
   };
 
@@ -672,8 +735,18 @@ export default function DashboardLega() {
 
   const inviaInvitoViaEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    const dest = inviteEmailDest.trim();
+    const dest = inviteEmailDest.trim().toLowerCase();
     if (!dest) return;
+
+    const duplicato = squadre.find(
+      (sq) => (sq.emailProprietario || "").trim().toLowerCase() === dest
+    );
+    if (duplicato) {
+      alert(
+        `⛔ L'email "${dest}" è già presente nella lega (squadra "${duplicato.nome}").\n\nNon puoi inviare 2 volte la stessa email nella stessa lega.`
+      );
+      return;
+    }
 
     const url = getInviteUrl();
     setInvioEmailInCorso(true);
@@ -1345,7 +1418,7 @@ export default function DashboardLega() {
           </div>
         )}
 
-        {/* TABELLONE ROSE: SU SMARTPHONE/APP QUANDO È SU "TUTTE" MOSTRA LE CARD COMPATTE APRIBILI CON LA FRECCIA; SU PC RESTA IL TABELLONE COMPLETO AFFIANCATO */}
+        {/* TABELLONE ROSE */}
         <div className="w-full overflow-x-auto pb-16">
           <div
             className={
@@ -1368,7 +1441,6 @@ export default function DashboardLega() {
               const safeLogoUrl = sanitizeImageUrl(squadra.logo);
               const isLegaNumerosa = squadreVisibili.length >= 10;
 
-              // Su mobile/app (<768px), se filtroSquadraId === "TUTTE", le rose partono chiuse e si aprono con la freccia
               const isMobileAccordionMode = filtroSquadraId === "TUTTE" && squadreVisibili.length > 1;
               const isExpandedMobile = !isMobileAccordionMode || Boolean(expandedMobileIds[squadra.id]);
 
@@ -1383,7 +1455,6 @@ export default function DashboardLega() {
                       : "border-slate-800"
                   } ${squadreVisibili.length === 1 ? "w-full max-w-md" : "w-full"}`}
                 >
-                  {/* Intestazione Squadra (con freccia spacchetta su mobile quando è impostato su "Tutte") */}
                   <div
                     onClick={() => {
                       if (isMobileAccordionMode && typeof window !== "undefined" && window.innerWidth < 768) {
@@ -1497,7 +1568,6 @@ export default function DashboardLega() {
                     </div>
                   </div>
 
-                  {/* Elenco Reparti: spacchettabile su Mobile/App, sempre aperto su PC */}
                   <div className={`${isExpandedMobile ? "block" : "hidden md:block"} p-1.5 space-y-2 bg-slate-900 rounded-b-xl`}>
                     {repartiConfig.map((rep) => {
                       const giocatoriPresi = squadra.rosa?.[rep.codice] || [];
@@ -2499,7 +2569,7 @@ export default function DashboardLega() {
                   type="submit"
                   className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg"
                 >
-                  Salva Dati
+                  {isAdminLega ? "Salva ed Invia Invito" : "Salva Dati"}
                 </button>
               </div>
             </form>
@@ -2648,7 +2718,7 @@ export default function DashboardLega() {
                   <span>{svincoloTarget.calciatore.nome}</span>
                   {hasAsterisco(svincoloTarget.calciatore) && (
                     <span className="bg-amber-500 text-slate-950 text-[10px] px-2 py-0.5 rounded font-black">
-                      * ESTERO / FUORI LISTA
+- ESTERO / FUORI LISTA
                     </span>
                   )}
                 </div>

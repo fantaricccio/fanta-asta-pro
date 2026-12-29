@@ -315,6 +315,21 @@ export default function SuperAdminBackoffice() {
 
   const salvaEInvitaPartecipanteSlot = async (lega: any, squadra: any, inviaMail: boolean) => {
     const mailClean = (slotEmailsDraft[squadra.id] ?? squadra.emailProprietario ?? "").trim().toLowerCase();
+
+    if (mailClean && lega.squadre) {
+      const duplicato = (Object.values(lega.squadre) as any[]).find(
+        (sq: any) =>
+          sq.id !== squadra.id &&
+          (sq.emailProprietario || "").trim().toLowerCase() === mailClean
+      );
+      if (duplicato) {
+        alert(
+          `⛔ L'email "${mailClean}" è già assegnata allo slot "${duplicato.nome}" in questa lega!\n\nUna stessa email non può occupare 2 slot nella stessa lega.`
+        );
+        return;
+      }
+    }
+
     await update(ref(db, `leghe/${lega.id}/squadre/squadra_${squadra.id}`), {
       emailProprietario: mailClean,
       statoInvito: mailClean ? (squadra.ultimoAccesso ? "attivo" : "invitato") : "",
@@ -383,7 +398,6 @@ export default function SuperAdminBackoffice() {
           emailInviata: Boolean(data.emailInviata),
         });
       } else {
-        // Fallback: solo se l'invio password temporanea non va, invia il reset standard Firebase
         auth.languageCode = "it";
         await sendPasswordResetEmail(auth, mailClean);
         alert(`✅ Email di reset password Firebase inviata a ${mailClean}!`);

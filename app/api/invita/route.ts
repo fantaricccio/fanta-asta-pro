@@ -26,8 +26,8 @@ export async function POST(req: Request) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: "Fantaricccio <info@fantaricccio.it>",
-        to: [emailDestinatario],
+        from: "Fantaricccio FantaAsta Pro <noreply@fantaricccio.it>",
+        reply_to: "info@fantaricccio.it",
         subject: `Invito nella lega "${nomeLega || "Fantacalcio"}" - Fantaricccio FantaAsta Pro`,
         html: `
           <div style="font-family: Arial, sans-serif; background:#0f172a; color:#f8fafc; padding:24px; border-radius:12px;">
